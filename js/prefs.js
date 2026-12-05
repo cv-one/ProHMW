@@ -11,6 +11,7 @@ const defaults = {
   expanded: {},        // explorer tree: tradeId -> bool
   sections: {},        // explorer sections collapsed state
   todoFilter: 'open',
+  docsGroup: 'none',   // documents page: 'none' | 'trade' | 'tag' | 'type'
 };
 
 let prefs = { ...defaults };

@@ -4,6 +4,18 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.3.0',
+    date: '2026-12-05',
+    en: [
+      'Documents: tags (e.g. Offer, Invoice, Floor plan) with suggestions',
+      'Filter documents by tag and group them by trade, tag or file type',
+    ],
+    de: [
+      'Dokumente: Tags (z. B. Angebot, Rechnung, Grundriss) mit Vorschlägen',
+      'Dokumente nach Tag filtern und nach Gewerk, Tag oder Dateityp gruppieren',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-05',
     en: [

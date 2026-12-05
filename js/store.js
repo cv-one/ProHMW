@@ -8,7 +8,7 @@
 // import does today and what Google Drive sync will do in phase 2.
 
 import { emitter } from './emitter.js';
-import { uid, nowIso, debounce, todayStr, addDays, byKey, daysFromToday } from './utils.js';
+import { uid, nowIso, debounce, todayStr, addDays, byKey, daysFromToday, fold, docKind } from './utils.js';
 import { kvGet, kvSet, fileSet, fileDel, fileClear } from './db.js';
 import { nextCompanyStatus, entryType } from './model.js';
 
@@ -283,13 +283,58 @@ export async function addDocument(file, links = {}) {
   const doc = create('documents', {
     name: file.name || 'file', mime: file.type || '', size: file.size || 0,
     tradeId: links.tradeId || null, companyId: links.companyId || null, entryId: links.entryId || null,
-    notes: '',
+    tags: normalizeTags(links.tags, docTags().map((x) => x.tag)), notes: '',
   });
   await fileSet(doc.id, file);
   return doc;
 }
 
+/**
+ * Cleans up document tags: trims, drops a leading '#', single spaces, max 40 characters,
+ * no duplicates (ignoring case and accents). A tag that already exists keeps its spelling.
+ */
+export function normalizeTags(tags, known = []) {
+  const spelling = new Map(known.map((k) => [fold(k), k]));
+  const out = [], seen = new Set();
+  for (const raw of tags || []) {
+    const tag = String(raw || '').replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '').slice(0, 40).trim();
+    const key = fold(tag);
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(spelling.get(key) || tag);
+  }
+  return out;
+}
+
 /* ---------------- queries ---------------- */
+
+/** All document tags with how often they're used, most used first. */
+export function docTags() {
+  const counts = new Map();
+  for (const d of list('documents')) for (const tag of d.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+export const DOC_KINDS = ['pdf', 'image', 'office', 'other'];
+
+/**
+ * Groups documents for the documents page. `by`: 'none' | 'trade' | 'tag' | 'type'.
+ * Returns [{ key, docs }]; key null = "no trade" / "no tag". With 'tag', a document
+ * with several tags appears in each of their groups.
+ */
+export function groupDocuments(docs, by) {
+  const groups = (keys, test, rest) => [
+    ...keys.map((key) => ({ key, docs: docs.filter((d) => test(d, key)) })),
+    ...(rest ? [{ key: null, docs: docs.filter(rest) }] : []),
+  ].filter((g) => g.docs.length);
+  if (by === 'trade') return groups(tradesSorted().map((tr) => tr.id), (d, id) => d.tradeId === id, (d) => !get('trades', d.tradeId));
+  if (by === 'tag') {
+    const tags = [...new Set(docs.flatMap((d) => d.tags || []))].sort((a, b) => a.localeCompare(b));
+    return groups(tags, (d, tag) => (d.tags || []).includes(tag), (d) => !(d.tags || []).length);
+  }
+  if (by === 'type') return groups(DOC_KINDS, (d, kind) => docKind(d) === kind);
+  return docs.length ? [{ key: 'all', docs }] : [];
+}
 
 export const tradesSorted = () => list('trades').sort(byKey((t) => t.order ?? 999));
 

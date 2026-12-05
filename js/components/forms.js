@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { openModal, toast } from '../ui.js';
 import { go } from '../router.js';
 import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRADE_COLORS, ASSIGNEES } from '../model.js';
-import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles } from '../utils.js';
+import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, fold } from '../utils.js';
 import { Dialog, Btn, Field, confirmDialog, Segmented } from './common.js';
 
 const val = (setF, f, k) => ({ value: f[k] ?? '', onInput: (e) => setF({ ...f, [k]: e.target.value }) });
@@ -333,10 +333,13 @@ export const editDocument = (id) =>
   openModal((close) => html`<${DocForm} doc=${store.get('documents', id)} close=${close} />`);
 
 function DocForm({ doc, close }) {
-  const [f, setF] = useState({ ...doc });
+  const [f, setF] = useState({ ...doc, tags: doc.tags || [] });
+  const [draft, setDraft] = useState('');
+  const known = store.docTags().map((x) => x.tag);
   const save = (e) => {
     e.preventDefault();
-    close(store.update('documents', doc.id, { name: f.name.trim() || doc.name, tradeId: f.tradeId || null, companyId: f.companyId || null, notes: f.notes || '' }));
+    const tags = store.normalizeTags([...f.tags, ...draft.split(',')], known);
+    close(store.update('documents', doc.id, { name: f.name.trim() || doc.name, tradeId: f.tradeId || null, companyId: f.companyId || null, tags, notes: f.notes || '' }));
   };
   const del = async () => { close(); if (await confirmDialog(t('docs.confirmDelete', { name: doc.name }))) { store.remove('documents', doc.id); toast(t('common.deleted')); } };
   return html`<form onSubmit=${save}>
@@ -345,8 +348,39 @@ function DocForm({ doc, close }) {
         <${Field} label=${t('docs.name')} class="span2"><input required ...${val(setF, f, 'name')} /><//>
         <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v })} /><//>
         <${Field} label=${t('common.company')}><${CompanySelect} value=${f.companyId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
+        <${Field} label=${t('docs.tags')} class="span2" group hint=${t('docs.tagsHint')}>
+          <${TagInput} value=${f.tags} onChange=${(tags) => setF({ ...f, tags })} draft=${draft} setDraft=${setDraft} known=${known} />
+        <//>
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="2" ...${val(setF, f, 'notes')}></textarea><//>
       </div>
     <//>
   </form>`;
+}
+
+/** Tags as removable chips plus a text field. Enter or comma adds; suggestions below. */
+function TagInput({ value, onChange, draft, setDraft, known }) {
+  const add = (parts) => { onChange(store.normalizeTags([...value, ...parts], known)); setDraft(''); };
+  const has = new Set(value.map(fold));
+  const pool = [...known, ...t('docs.tagSuggestions').split(',')];
+  const suggestions = store.normalizeTags(pool).filter((x) => !has.has(fold(x)) && fold(x).includes(fold(draft).trim())).slice(0, 12);
+  const onInput = (e) => {
+    const text = e.target.value;
+    // A comma finishes a tag (Android keyboards don't report it as a key press).
+    if (text.includes(',')) { const parts = text.split(','); add(parts.slice(0, -1)); setDraft(parts[parts.length - 1]); } else setDraft(text);
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (draft.trim()) add([draft]); }
+    else if (e.key === 'Backspace' && !draft && value.length) onChange(value.slice(0, -1));
+  };
+  return html`<div class="tag-field">
+    <div class="tag-input">
+      ${value.map((tag) => html`<span class="chip tag on" key=${tag}>#${tag}
+        <button type="button" class="chip-x" title=${t('docs.removeTag', { tag })} onClick=${() => onChange(value.filter((x) => x !== tag))}><${Icon} name="x" size=${11} /></button>
+      </span>`)}
+      <input value=${draft} onInput=${onInput} onKeyDown=${onKeyDown} placeholder=${value.length ? '' : t('docs.tagsPh')} enterkeyhint="done" autocapitalize="sentences" />
+    </div>
+    ${suggestions.length > 0 && html`<div class="chip-select">
+      ${suggestions.map((tag) => html`<button type="button" class="chip" key=${tag} onClick=${() => add([tag])}><${Icon} name="plus" size=${11} />${tag}</button>`)}
+    </div>`}
+  </div>`;
 }

@@ -63,6 +63,16 @@ export const splitList = (s) => String(s || '').split(/[\n;,]+/).map((x) => x.tr
 /** Lowercase + strip accents, for search. */
 export const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+/** Rough file type of a document, for grouping: 'pdf' | 'image' | 'office' | 'other'. */
+export function docKind(doc) {
+  const mime = doc.mime || '', name = String(doc.name || '').toLowerCase();
+  if (mime === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+  if (mime.startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|svg)$/.test(name)) return 'image';
+  if (/word|excel|spreadsheet|presentation|powerpoint|opendocument|csv/.test(mime)
+    || /\.(docx?|xlsx?|pptx?|od[tsp]|csv|pages|numbers|key)$/.test(name)) return 'office';
+  return 'other';
+}
+
 export function matches(query, ...fields) {
   const q = fold(query).trim();
   if (!q) return true;

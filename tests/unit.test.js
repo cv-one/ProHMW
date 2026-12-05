@@ -152,6 +152,30 @@ test('export → import round-trip adds nothing twice', () => {
   ok(threw, 'rejects foreign files');
 });
 
+/* ---------------- document tags ---------------- */
+
+test('normalizeTags cleans up and keeps existing spellings', () => {
+  eq(store.normalizeTags(['  #Angebot ', 'angebot', 'Bad   oben', '', null, 'x'.repeat(50)], ['ANGEBOT']),
+    ['ANGEBOT', 'Bad oben', 'x'.repeat(40)]);
+});
+
+test('document tags: counts, filter-ready grouping by tag, trade and type', () => {
+  const tr = store.create('trades', { key: 'tagtest', name: 'Tagtest', order: -1 });
+  const a = store.create('documents', { name: 'angebot.pdf', mime: 'application/pdf', tags: ['Angebot', 'Bad'], tradeId: tr.id });
+  const b = store.create('documents', { name: 'foto.jpg', mime: 'image/jpeg', tags: ['Bad'] });
+  const c = store.create('documents', { name: 'liste.xlsx', mime: '' });
+  const mine = [a, b, c];
+  const counts = Object.fromEntries(store.docTags().map((x) => [x.tag, x.count]));
+  eq([counts.Bad, counts.Angebot], [2, 1]);
+  const ids = (groups) => groups.map((g) => [g.key, g.docs.map((d) => d.name)]);
+  eq(ids(store.groupDocuments(mine, 'tag')), [['Angebot', ['angebot.pdf']], ['Bad', ['angebot.pdf', 'foto.jpg']], [null, ['liste.xlsx']]]);
+  eq(ids(store.groupDocuments(mine, 'type')), [['pdf', ['angebot.pdf']], ['image', ['foto.jpg']], ['office', ['liste.xlsx']]]);
+  eq(ids(store.groupDocuments(mine, 'trade')), [[tr.id, ['angebot.pdf']], [null, ['foto.jpg', 'liste.xlsx']]]);
+  eq(store.groupDocuments([], 'none'), []);
+  mine.forEach((d) => store.remove('documents', d.id));
+  store.remove('trades', tr.id);
+});
+
 /* ---------------- i18n ---------------- */
 
 test('every t() key used in the code exists in both languages', () => {
@@ -165,6 +189,8 @@ test('every t() key used in the code exists in both languages', () => {
     ...model.DEFAULT_TRADES.map((x) => 'trade.d.' + x.key),
     ...['saved', 'saving', 'error'].map((x) => 'status.' + x),
     ...['overdue', 'today', 'week', 'later', 'someday', 'done'].map((x) => 'todo.g.' + x),
+    ...['none', 'trade', 'tag', 'type'].map((x) => 'docs.group.' + x),
+    ...store.DOC_KINDS.map((x) => 'docs.type.' + x),
     ...['home', 'explorer', 'waiting', 'todos', 'contacts', 'docs', 'notes', 'settings', 'more'].map((x) => 'nav.' + x),
   ];
   const missing = [...used, ...dynamic].filter((k) => !i18n.hasKey(k));
@@ -174,7 +200,7 @@ test('every t() key used in the code exists in both languages', () => {
 test('no unused translation keys (keeps the dictionary tidy)', () => {
   if (!globalThis.__usedKeys) return;
   const used = new Set(globalThis.__usedKeys);
-  const dynamicPrefixes = ['entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
+  const dynamicPrefixes = ['docs.group.', 'docs.type.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
   const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
   eq(unused, [], 'unused keys');
 });

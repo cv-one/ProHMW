@@ -23,7 +23,7 @@ offers, orders), what we're still **waiting for**, todos for both of us, contact
 | Waiting | Every open request across all companies. Overdue ones come first. One click closes it, logs a follow-up or logs the reply |
 | Todos | Quick add, assign to me / partner / both, due dates grouped (overdue, today, next 7 days …), share |
 | Contacts | People (property management, architect …) plus all companies, A–Z, searchable |
-| Documents | Upload once (drag & drop on the Mac), link to a trade or company, open anywhere |
+| Documents | Upload once (drag & drop on the Mac), link to a trade or company, **tags** (filter by tag; group by trade, tag or file type), open anywhere |
 | Notes | Free text with autosave, optionally per trade, pin important ones |
 | Share | Any todo, note, entry or company: e-mail it to your partner, use Android's share menu (WhatsApp, Gmail …), or copy it |
 | Phone/e-mail finder | Paste a company's contact page and the app picks out the phone numbers and e-mail addresses |
