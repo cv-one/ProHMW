@@ -17,9 +17,10 @@ export function ContactsView() {
     phones: p.phone ? [p.phone] : [], emails: p.email ? [p.email] : [], website: p.website, search: [p.role, p.org, p.person, p.number, p.phone, p.email, p.notes],
   }));
   const companies = store.list('companies').map((c) => ({
-    kind: 'company', id: c.id, name: c.name, sub: c.contactPerson || '', tradeIds: c.tradeIds || [],
-    phones: c.phones || [], emails: c.emails || [], website: c.website,
-    search: [c.contactPerson, ...(c.phones || []), ...(c.emails || []), ...(c.tradeIds || []).map((id) => store.get('trades', id)?.name)],
+    kind: 'company', id: c.id, name: c.name, sub: store.peopleOf(c).map((p) => p.name).join(', '), tradeIds: c.tradeIds || [],
+    phones: [...(c.phones || []), ...store.peopleOf(c).map((p) => p.phone).filter(Boolean)],
+    emails: [...(c.emails || []), ...store.peopleOf(c).map((p) => p.email).filter(Boolean)], website: c.website,
+    search: [...store.peopleOf(c).flatMap((p) => [p.name, p.role, p.phone, p.email]), ...(c.phones || []), ...(c.emails || []), ...(c.tradeIds || []).map((id) => store.get('trades', id)?.name)],
   }));
   const rows = [...(kind !== 'company' ? people : []), ...(kind !== 'person' ? companies : [])]
     .filter((r) => matches(q, r.name, r.sub, ...r.search))

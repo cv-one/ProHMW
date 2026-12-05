@@ -374,6 +374,49 @@ export function groupItems(items, by) {
   return items.length ? [{ key: 'all', items }] : [];
 }
 
+/* ---------------- contact people of a company ---------------- */
+
+/** A company's contact people. Data from before v0.4 only has one `contactPerson` name. */
+export function peopleOf(c) {
+  if (!c) return [];
+  if (Array.isArray(c.people)) return c.people.filter((p) => p && p.name);
+  return c.contactPerson ? [{ id: 'p0', name: c.contactPerson, role: '', phone: '', email: '' }] : [];
+}
+
+/** Tidy a list of people from a form: trimmed, ids kept, rows without a name dropped. */
+export function cleanPeople(list) {
+  return (list || []).map((p) => ({
+    id: p.id || uid(), name: String(p.name || '').trim(), role: String(p.role || '').trim(),
+    phone: String(p.phone || '').trim(), email: String(p.email || '').trim().toLowerCase(),
+  })).filter((p) => p.name);
+}
+
+/** What a company stores for its people. `contactPerson` mirrors the first name for older app versions. */
+export const peopleFields = (people) => ({ people, contactPerson: people[0]?.name || '' });
+
+/** Add or change one person of a company. */
+export function savePerson(companyId, person) {
+  return update('companies', companyId, (c) => {
+    const list = peopleOf(c);
+    const [clean] = cleanPeople([person]);
+    if (!clean) return {};
+    const i = list.findIndex((p) => p.id === clean.id);
+    return peopleFields(i >= 0 ? list.map((p, j) => (j === i ? clean : p)) : [...list, clean]);
+  });
+}
+
+export function removePerson(companyId, personId) {
+  return update('companies', companyId, (c) => peopleFields(peopleOf(c).filter((p) => p.id !== personId)));
+}
+
+/** The person a new log entry is most likely about: the one of the latest entry, or the only one. */
+export function likelyPerson(companyId) {
+  const people = peopleOf(get('companies', companyId));
+  const last = entriesOfCompany(companyId).find((e) => e.personId);
+  if (last && people.some((p) => p.id === last.personId)) return last.personId;
+  return people.length === 1 ? people[0].id : '';
+}
+
 /* ---------------- general (contacts with a category) ---------------- */
 
 export const generalContacts = () => list('contacts').filter((c) => c.category);

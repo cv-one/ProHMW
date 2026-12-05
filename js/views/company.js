@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { ENTRY_TYPES, entryType, COMPANY_STATUS } from '../model.js';
 import { telHref, mailtoHref, normalizeUrl, hostOf, makeIcs, googleCalendarUrl, download, cx, daysFromToday } from '../utils.js';
 import { ViewHeader, Section, Empty, Btn, StatusPill, TradeChip, shareText, openDocument, docIcon } from '../components/common.js';
-import { editCompany, editEntry, editTodo } from '../components/forms.js';
+import { editCompany, editEntry, editTodo, editPerson } from '../components/forms.js';
 import { TodoRow } from './todos.js';
 import { DocList, UploadButton } from './docs.js';
 
@@ -17,7 +17,7 @@ function companyShareText(c) {
   const lines = [];
   const trades = (c.tradeIds || []).map((id) => store.get('trades', id)?.name).filter(Boolean);
   if (trades.length) lines.push(trades.join(', '));
-  if (c.contactPerson) lines.push(t('company.contactPerson') + ': ' + c.contactPerson);
+  store.peopleOf(c).forEach((p) => lines.push('👤 ' + [p.name, p.role, p.phone, p.email].filter(Boolean).join(' · ')));
   (c.phones || []).forEach((p) => lines.push('☎ ' + p));
   (c.emails || []).forEach((m) => lines.push('✉ ' + m));
   if (c.website) lines.push(normalizeUrl(c.website));
@@ -45,6 +45,7 @@ function Entry({ c, e }) {
   const overdue = store.isOverdue(e);
   const docs = store.docsFor({ entryId: e.id });
   const isFutureAppt = e.type === 'appointment' && daysFromToday(e.date) >= 0;
+  const person = e.personId && store.peopleOf(c).find((p) => p.id === e.personId);
   const ev = () => ({ uid: e.id, title: `${c.name}: ${e.title || t('entry.appointment')}`, date: e.date, time: e.time, description: e.notes || '', location: c.address || '' });
   return html`<li class=${cx('entry', 'entry-' + e.type)}>
     <span class="entry-icon"><${Icon} name=${ty.icon} size=${15} /></span>
@@ -52,6 +53,7 @@ function Entry({ c, e }) {
       <div class="entry-head">
         <span class="entry-type">${t('entry.' + e.type)}</span>
         <span class="muted">${fmtDate(e.date)}${e.time ? ' · ' + fmtTime(e.time) : ''}</span>
+        ${person && html`<span class="entry-person"><${Icon} name="user" size=${12} />${person.name}</span>`}
         ${e.tradeId && (c.tradeIds || []).length > 1 && html`<${TradeChip} id=${e.tradeId} />`}
         <span class="entry-actions">
           ${e.type === 'appointment' && html`
@@ -117,7 +119,20 @@ export function CompanyView({ id }) {
               ${COMPANY_STATUS.map((s) => html`<option value=${s}>${t('cstatus.' + s)}</option>`)}
             </select>
           </div>
-          ${c.contactPerson && html`<div class="info-row"><${Icon} name="user" size=${15} /><span>${c.contactPerson}</span></div>`}
+          <div class="people">
+            ${store.peopleOf(c).map((p) => html`<div class="person" key=${p.id}>
+              <${Icon} name="user" size=${15} />
+              <div class="grow">
+                <div><span class="strong">${p.name}</span>${p.role && html` <span class="muted small">${p.role}</span>`}</div>
+                ${(p.phone || p.email) && html`<div class="person-links small">
+                  ${p.phone && html`<a href=${telHref(p.phone)}><${Icon} name="phone" size=${12} />${p.phone}</a>`}
+                  ${p.email && html`<a href=${mailtoHref(p.email)}><${Icon} name="mail" size=${12} />${p.email}</a>`}
+                </div>`}
+              </div>
+              <${Btn} small kind="ghost" icon="edit" title=${t('person.edit')} onClick=${() => editPerson(id, p.id)} />
+            </div>`)}
+            <button class="link-btn" onClick=${() => editPerson(id, null)}><${Icon} name="plus" size=${13} /> ${t('company.addPerson')}</button>
+          </div>
           ${(c.phones || []).map((p) => html`<a class="info-row link-row" href=${telHref(p)}><${Icon} name="phone" size=${15} /><span>${p}</span></a>`)}
           ${(c.emails || []).map((m) => html`<a class="info-row link-row" href=${mailtoHref(m)}><${Icon} name="mail" size=${15} /><span>${m}</span></a>`)}
           ${c.website && html`<a class="info-row link-row" href=${normalizeUrl(c.website)} target="_blank" rel="noopener"><${Icon} name="globe" size=${15} /><span>${hostOf(c.website)}</span><${Icon} name="external" size=${12} /></a>`}

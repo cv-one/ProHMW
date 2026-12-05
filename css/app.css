@@ -546,6 +546,17 @@ a.doc-open { text-decoration: none !important; }
 .warn-card p { margin: 4px 0; }
 .chip-select.center { justify-content: center; max-width: 520px; }
 
+/* contact people of a company */
+.people { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; }
+.person { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.person > svg { color: var(--fg-muted); margin-top: 2px; flex: none; }
+.person-links { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; }
+.person-links a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.people-edit { display: flex; flex-direction: column; gap: 6px; }
+.person-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.3fr auto; gap: 6px; align-items: center; }
+.people-edit .link-btn { align-self: flex-start; }
+.entry-person { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg); background: var(--bg-3); border-radius: 10px; padding: 0 8px; }
+
 /* general page */
 .general-section .section-head h2 { display: flex; align-items: center; gap: 6px; }
 .general-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
@@ -675,6 +686,13 @@ button.chip.tag { cursor: pointer; }
   .doc-row > .row-actions { order: 1; }
   .doc-links { order: 2; flex-basis: 100%; padding: 0 0 6px 46px; }
   .general-grid { grid-template-columns: 1fr; }
+  /* company form, one person per block: name + remove / role + phone / e-mail */
+  .person-row { grid-template-columns: 1fr 1fr auto; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .person-row > :nth-child(1) { grid-area: 1 / 1 / 2 / 3; }
+  .person-row > :nth-child(2) { grid-area: 2 / 1 / 3 / 2; }
+  .person-row > :nth-child(3) { grid-area: 2 / 2 / 3 / 4; }
+  .person-row > :nth-child(4) { grid-area: 3 / 1 / 4 / 4; }
+  .person-row > :nth-child(5) { grid-area: 1 / 3 / 2 / 4; }
   .selection-bar { top: 0; }
   body { font-size: 15px; }
   .mobile-only { display: inline-grid !important; }

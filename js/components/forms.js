@@ -58,7 +58,8 @@ export const editCompany = (id, defaults = {}) =>
 function CompanyForm({ company, defaults, close }) {
   const [f, setF] = useState(() => company
     ? { ...company, phonesText: (company.phones || []).join('\n'), emailsText: (company.emails || []).join('\n') }
-    : { name: '', tradeIds: defaults.tradeIds || [], website: '', phonesText: '', emailsText: '', contactPerson: '', address: '', notes: '', status: 'new' });
+    : { name: '', tradeIds: defaults.tradeIds || [], website: '', phonesText: '', emailsText: '', address: '', notes: '', status: 'new' });
+  const [people, setPeople] = useState(() => { const list = store.peopleOf(company); return list.length ? list : [{ id: '', name: '', role: '', phone: '', email: '' }]; });
   const [showExtract, setShowExtract] = useState(false);
   const [paste, setPaste] = useState('');
   const [found, setFound] = useState(null);
@@ -75,7 +76,7 @@ function CompanyForm({ company, defaults, close }) {
     const data = {
       name: f.name.trim(), tradeIds: f.tradeIds, website: f.website.trim(),
       phones: splitList(f.phonesText), emails: splitList(f.emailsText).map((x) => x.toLowerCase()),
-      contactPerson: f.contactPerson.trim(), address: f.address.trim(), notes: f.notes, status: f.status,
+      ...store.peopleFields(store.cleanPeople(people)), address: f.address.trim(), notes: f.notes, status: f.status,
     };
     const item = company ? store.update('companies', company.id, data) : store.create('companies', data);
     close(item);
@@ -132,7 +133,9 @@ function CompanyForm({ company, defaults, close }) {
             </div>`}
           </div>`}
         </div>
-        <${Field} label=${t('company.contactPerson')}><input ...${val(setF, f, 'contactPerson')} /><//>
+        <${Field} label=${t('company.people')} class="span2" group>
+          <${PeopleEditor} people=${people} onChange=${setPeople} />
+        <//>
         <${Field} label=${t('company.address')}><input ...${val(setF, f, 'address')} /><//>
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
       </div>
@@ -144,6 +147,43 @@ function CompanyForm({ company, defaults, close }) {
 /* Activity log entry                                                  */
 /* ------------------------------------------------------------------ */
 
+/** Rows of contact people (name, role, phone, e-mail) inside the company form. */
+function PeopleEditor({ people, onChange }) {
+  const set = (i, k, v) => onChange(people.map((p, j) => (j === i ? { ...p, [k]: v } : p)));
+  return html`<div class="people-edit">
+    ${people.map((p, i) => html`<div class="person-row" key=${p.id || 'new' + i}>
+      <input placeholder=${t('person.name')} aria-label=${t('person.name')} value=${p.name} onInput=${(e) => set(i, 'name', e.target.value)} />
+      <input placeholder=${t('person.role')} aria-label=${t('person.role')} value=${p.role} onInput=${(e) => set(i, 'role', e.target.value)} />
+      <input type="tel" placeholder=${t('contact.phone')} aria-label=${t('contact.phone')} value=${p.phone} onInput=${(e) => set(i, 'phone', e.target.value)} />
+      <input type="email" placeholder=${t('contact.email')} aria-label=${t('contact.email')} value=${p.email} onInput=${(e) => set(i, 'email', e.target.value)} />
+      <${Btn} small kind="ghost" icon="x" title=${t('person.remove')} onClick=${() => onChange(people.filter((_, j) => j !== i))} />
+    </div>`)}
+    <button type="button" class="link-btn" onClick=${() => onChange([...people, { id: '', name: '', role: '', phone: '', email: '' }])}>
+      <${Icon} name="plus" size=${13} /> ${t('company.addPerson')}</button>
+  </div>`;
+}
+
+/** Add or edit one contact person of a company (from the company page). */
+export const editPerson = (companyId, personId) =>
+  openModal((close) => html`<${PersonForm} company=${store.get('companies', companyId)} person=${personId && store.peopleOf(store.get('companies', companyId)).find((p) => p.id === personId)} close=${close} />`);
+
+function PersonForm({ company, person, close }) {
+  const [f, setF] = useState(() => ({ id: '', name: '', role: '', phone: '', email: '', ...person }));
+  const save = (e) => { e.preventDefault(); if (f.name.trim()) store.savePerson(company.id, f); close(); };
+  const del = async () => { close(); if (await confirmDialog(t('person.confirmDelete', { name: person.name }))) store.removePerson(company.id, person.id); };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${(person ? t('person.edit') : t('company.addPerson')) + ' · ' + company.name} onClose=${() => close()}
+      footer=${html`<${Footer} onCancel=${() => close()} onDelete=${person && del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('person.name')}><input required autofocus ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('person.role')}><input placeholder=${t('person.rolePh')} ...${val(setF, f, 'role')} /><//>
+        <${Field} label=${t('contact.phone')}><input type="tel" ...${val(setF, f, 'phone')} /><//>
+        <${Field} label=${t('contact.email')}><input type="email" ...${val(setF, f, 'email')} /><//>
+      </div>
+    <//>
+  </form>`;
+}
+
 export const editEntry = (companyId, entryId, defaults = {}) =>
   openModal((close) => html`<${EntryForm} company=${store.get('companies', companyId)} entry=${entryId && store.get('entries', entryId)} defaults=${defaults} close=${close} />`, { wide: true });
 
@@ -154,7 +194,7 @@ function EntryForm({ company, entry, defaults, close }) {
     const ty = entryType(type);
     return {
       type, date: todayStr(), time: '', title: '', notes: '', amount: '', validUntil: '',
-      tradeId: defaults.tradeId || (company.tradeIds || [])[0] || null,
+      tradeId: defaults.tradeId || (company.tradeIds || [])[0] || null, personId: store.likelyPerson(company.id),
       waiting: !!ty.wait, expectedBy: ty.wait ? addDays(todayStr(), ty.waitDays) : '',
     };
   });
@@ -175,7 +215,7 @@ function EntryForm({ company, entry, defaults, close }) {
     const data = {
       type: f.type, date: f.date || todayStr(), time: f.time || '', title: f.title.trim(), notes: f.notes,
       amount: ty.amount ? parseAmount(f.amount) : null, validUntil: f.type === 'offer' ? f.validUntil : '',
-      tradeId: f.tradeId || null, waiting: !!f.waiting, expectedBy: f.waiting ? f.expectedBy : '',
+      tradeId: f.tradeId || null, personId: f.personId || '', waiting: !!f.waiting, expectedBy: f.waiting ? f.expectedBy : '',
     };
     let item;
     if (entry) {
@@ -192,6 +232,7 @@ function EntryForm({ company, entry, defaults, close }) {
     if (await confirmDialog(t('entry.confirmDelete'))) store.remove('entries', entry.id);
   };
   const companyTrades = (company.tradeIds || []).map((id) => store.get('trades', id)).filter(Boolean);
+  const people = store.peopleOf(company);
 
   return html`<form onSubmit=${save}>
     <${Dialog} wide title=${(entry ? t('entry.edit') : t('entry.new')) + ' · ' + company.name} onClose=${() => close()}
@@ -206,6 +247,11 @@ function EntryForm({ company, entry, defaults, close }) {
         <${Field} label=${t('common.time')}><input type="time" ...${val(setF, f, 'time')} /><//>
         ${ty.amount && html`<${Field} label=${t('entry.amount')}><input inputmode="decimal" placeholder="0,00" ...${val(setF, f, 'amount')} /><//>`}
         ${f.type === 'offer' && html`<${Field} label=${t('entry.validUntil')}><input type="date" ...${val(setF, f, 'validUntil')} /><//>`}
+        ${people.length > 0 && html`<${Field} label=${t('entry.person')}>
+          <select value=${f.personId || ''} onChange=${(e) => setF({ ...f, personId: e.target.value })}>
+            <option value="">${t('common.none')}</option>
+            ${people.map((p) => html`<option value=${p.id}>${p.name}${p.role ? ' · ' + p.role : ''}</option>`)}
+          </select><//>`}
         ${companyTrades.length > 1 && html`<${Field} label=${t('common.trade')}>
           <select value=${f.tradeId || ''} onChange=${(e) => setF({ ...f, tradeId: e.target.value || null })}>
             ${companyTrades.map((tr) => html`<option value=${tr.id}>${tr.name}</option>`)}

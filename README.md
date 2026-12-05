@@ -18,8 +18,8 @@ offers, orders), what we're still **waiting for**, todos for both of us, contact
 |---|---|
 | Overview | Key numbers (waiting, todos, offers, awarded trades, budget), trade cards, waiting list, next appointments, todos |
 | Trades | Companies per trade, **offer comparison** (lowest offer marked), budget vs. committed amount, todos, notes, documents |
-| Companies | Contact details (tap to call or mail, open the website), status pipeline (new → contacted → site visit → offer → hired / declined), **activity log** |
-| Activity log | Inquiry, call, e-mail, appointment (into Google Calendar or as an .ics file), offer (amount, valid until, PDF), follow-up, order, declined, note |
+| Companies | Contact details (tap to call or mail, open the website), **several contact people** (role, phone, e-mail), status pipeline (new → contacted → site visit → offer → hired / declined), **activity log** |
+| Activity log | Who you spoke with; inquiry, call, e-mail, appointment (into Google Calendar or as an .ics file), offer (amount, valid until, PDF), follow-up, order, declined, note |
 | Waiting | Every open request across all companies. Overdue ones come first. One click closes it, logs a follow-up or logs the reply |
 | Todos | Quick add, assign to me / partner / both, due dates grouped (overdue, today, next 7 days …), share |
 | Contacts | People (property management, architect …) plus all companies, A–Z, searchable |

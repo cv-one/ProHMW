@@ -4,6 +4,18 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.4.0',
+    date: '2026-12-05',
+    en: [
+      'Companies: several contact people, each with role, phone and e-mail',
+      'Log entries: note who you spoke with; new entries suggest the person from the last contact',
+    ],
+    de: [
+      'Firmen: mehrere Ansprechpersonen, jeweils mit Funktion, Telefon und E-Mail',
+      'Verlauf: festhalten, mit wem gesprochen wurde; neue Einträge schlagen die Person vom letzten Kontakt vor',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-05',
     en: [

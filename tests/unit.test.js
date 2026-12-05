@@ -202,6 +202,24 @@ test('general entries are contacts with a category; documents can link to them',
   [ins, person].forEach((x) => store.remove('contacts', x.id)); store.remove('documents', doc.id);
 });
 
+test('company contact people: old single name, add/edit/remove, likely person for new entries', () => {
+  const c = store.create('companies', { name: 'Huber', tradeIds: [], contactPerson: 'Hr. Huber' });
+  eq(store.peopleOf(c).map((p) => p.name), ['Hr. Huber'], 'older data shows up as one person');
+  store.savePerson(c.id, { name: '  Fr. Maier ', role: 'Projektleitung', email: 'Maier@Huber.at' });
+  let people = store.peopleOf(store.get('companies', c.id));
+  eq(people.map((p) => [p.name, p.role, p.email]), [['Hr. Huber', '', ''], ['Fr. Maier', 'Projektleitung', 'maier@huber.at']]);
+  ok(people[1].id && people[1].id !== 'p0', 'new person gets an id');
+  eq(store.likelyPerson(c.id), '', 'two people, no history: nothing preselected');
+  store.addEntry(c.id, { type: 'call', date: '2026-01-02', personId: people[1].id });
+  eq(store.likelyPerson(c.id), people[1].id, 'the person of the latest entry');
+  store.savePerson(c.id, { ...people[1], phone: '0664 1' });
+  store.removePerson(c.id, 'p0');
+  const after = store.get('companies', c.id);
+  eq([after.people.map((p) => [p.name, p.phone]), after.contactPerson], [[['Fr. Maier', '0664 1']], 'Fr. Maier'], 'first name mirrored for older versions');
+  eq(store.cleanPeople([{ name: '' , phone: '1' }, { name: 'X' }]).length, 1, 'rows without a name are dropped');
+  store.remove('companies', c.id);
+});
+
 /* ---------------- i18n ---------------- */
 
 test('every t() key used in the code exists in both languages', () => {

@@ -33,7 +33,7 @@ function buildItems() {
     nav(t('nav.notes'), 'notes', '/notes', t('palette.view')),
     nav(t('nav.settings'), 'settings', '/settings', t('palette.view')),
     ...store.tradesSorted().map((x) => nav(x.name, x.icon, '/trade/' + x.id, t('common.trade'), x.color)),
-    ...store.list('companies').map((x) => ({ ...nav(x.name, 'building', '/company/' + x.id, t('common.company')), extra: [x.contactPerson, ...(x.phones || []), ...(x.emails || [])].join(' ') })),
+    ...store.list('companies').map((x) => ({ ...nav(x.name, 'building', '/company/' + x.id, t('common.company')), extra: [...store.peopleOf(x).flatMap((p) => [p.name, p.phone, p.email]), ...(x.phones || []), ...(x.emails || [])].join(' ') })),
     ...store.list('contacts').map((x) => ({ kind: x.category ? t('gcat.' + x.category) : t('common.contact'), label: x.name, icon: x.category ? 'key' : 'user', extra: [x.role, x.org, x.person, x.number, x.phone, x.email].join(' '), run: () => editContact(x.id) })),
     ...store.list('links').map((x) => ({ kind: t('common.link'), label: x.title || x.url, icon: 'link', extra: [x.url, ...(x.tags || [])].join(' '), run: () => window.open(x.url, '_blank', 'noopener') })),
     ...store.list('notes').map((x) => nav(x.title || t('notes.untitled'), 'note', '/note/' + x.id, t('common.note'))),
