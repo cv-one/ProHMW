@@ -11,7 +11,10 @@ trap 'rm -r "$TMP"' EXIT
 echo "globalThis.__usedKeys = [$KEYS];" > "$TMP/keys.js"
 
 if command -v node >/dev/null 2>&1; then
-  node --input-type=module -e "$(cat "$TMP/keys.js"); await import('$(pwd)/tests/unit.test.js'); await import('$(pwd)/tests/load-all.test.js'); await import('$(pwd)/tests/sync.test.js');"
+  # One process per file, like jsc below: the files share module state (the store).
+  node --input-type=module -e "$(cat "$TMP/keys.js"); await import('$(pwd)/tests/unit.test.js');"
+  node --input-type=module -e "await import('$(pwd)/tests/load-all.test.js');"
+  node --input-type=module -e "await import('$(pwd)/tests/sync.test.js');"
 else
   JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
   "$JSC" "$TMP/keys.js" --module-file=tests/unit.test.js
