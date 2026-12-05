@@ -429,6 +429,20 @@ export function likelyPerson(companyId) {
   return people.length === 1 ? people[0].id : '';
 }
 
+/** The contact person a todo is about (only if it still exists at its company). */
+export function todoPerson(td) {
+  return (td && td.personId && peopleOf(get('companies', td.companyId)).find((p) => p.id === td.personId)) || null;
+}
+
+/** Calendar event for a todo with a due date (all day, or 15 minutes at its time). */
+export function todoEvent(td) {
+  const c = get('companies', td.companyId);
+  const p = todoPerson(td);
+  const phone = p?.phone || c?.phones?.[0] || '';
+  const description = [c && c.name, p && p.name, phone, td.notes].filter(Boolean).join('\n');
+  return { uid: td.id, title: c ? `${c.name}: ${td.title}` : td.title, date: td.due, time: td.time || '', durationMin: 15, description, location: '' };
+}
+
 /* ---------------- general (contacts with a category) ---------------- */
 
 export const generalContacts = () => list('contacts').filter((c) => c.category);

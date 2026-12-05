@@ -4,6 +4,20 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.5.0',
+    date: '2026-12-05',
+    en: [
+      'Companies: "Todo" button on the company page for follow-ups like "call again on day X"',
+      'Todos: optional time, quick dates (tomorrow, in 3 days, 1 week, 2 weeks) and the contact person to call',
+      'Todos: "Add to Google Calendar" so your phone reminds you',
+    ],
+    de: [
+      'Firmen: Knopf „Aufgabe“ auf der Firmenseite, z. B. „am Tag X nochmal anrufen“',
+      'Aufgaben: optionale Uhrzeit, Schnellwahl fürs Datum (morgen, in 3 Tagen, 1 Woche, 2 Wochen) und die Ansprechperson',
+      'Aufgaben: „In Google Kalender eintragen“, damit das Handy erinnert',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-05',
     en: [

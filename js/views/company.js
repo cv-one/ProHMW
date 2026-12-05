@@ -88,13 +88,16 @@ export function CompanyView({ id }) {
   const c = store.get('companies', id);
   if (!c) return html`<div class="view"><${Empty} text=${t('common.notFound')} action=${html`<a href="#/home">${t('nav.home')}</a>`} /></div>`;
   const entries = store.entriesOfCompany(id);
-  const todos = store.list('todos').filter((x) => x.companyId === id && !x.done);
+  const todos = store.list('todos').filter((x) => x.companyId === id && !x.done)
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '').localeCompare(b.time || ''));
+  const addTodo = () => editTodo(null, { companyId: id, tradeId: c.tradeIds?.[0] || null });
   const docs = store.docsFor({ companyId: id });
 
   return html`<div class="view">
     <${ViewHeader} title=${c.name} icon="building"
       subtitle=${html`<${StatusPill} status=${c.status} /> ${(c.tradeIds || []).map((tid) => html`<${TradeChip} id=${tid} />`)}`}
-      actions=${html`<${Btn} icon="share" title=${t('share.title')} onClick=${() => shareText(companyShareText(c))} />
+      actions=${html`<${Btn} icon="todos" label=${t('todo.task')} title=${t('todo.new')} onClick=${addTodo} />
+                     <${Btn} icon="share" title=${t('share.title')} onClick=${() => shareText(companyShareText(c))} />
                      <${Btn} icon="edit" label=${t('common.edit')} onClick=${() => editCompany(id)} />`} />
 
     <div class="company-layout">
@@ -141,9 +144,10 @@ export function CompanyView({ id }) {
           ${c.notes && html`<div class="info-notes">${c.notes}</div>`}
         </div>
 
-        <${Section} title=${t('nav.todos')} count=${todos.length || null}
-          actions=${html`<${Btn} small kind="ghost" icon="plus" title=${t('todo.new')} onClick=${() => editTodo(null, { companyId: id, tradeId: c.tradeIds?.[0] || null })} />`}>
-          ${todos.length === 0 ? html`<p class="muted pad small">${t('todo.none')}</p>` : html`<div class="list">${todos.map((td) => html`<${TodoRow} key=${td.id} td=${td} />`)}</div>`}
+        <${Section} title=${t('nav.todos')} count=${todos.length || null} class=${todos.length ? 'company-todos has-todos' : 'company-todos'}
+          actions=${html`<${Btn} small kind="ghost" icon="plus" title=${t('todo.new')} onClick=${addTodo} />`}>
+          ${todos.length > 0 && html`<div class="list">${todos.map((td) => html`<${TodoRow} key=${td.id} td=${td} showCompany=${false} showTrade=${(c.tradeIds || []).length > 1} />`)}</div>`}
+          <button class="link-btn add-todo" onClick=${addTodo}><${Icon} name="plus" size=${13} /> ${t('todo.addForCompany')}</button>
         <//>
 
         <${Section} title=${t('nav.docs')} count=${docs.length || null} actions=${html`<${UploadButton} links=${{ companyId: id, tradeId: c.tradeIds?.[0] || null }} small />`}>

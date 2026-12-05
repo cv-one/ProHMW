@@ -220,6 +220,21 @@ test('company contact people: old single name, add/edit/remove, likely person fo
   store.remove('companies', c.id);
 });
 
+test('company todos: contact person and calendar event', () => {
+  const c = store.create('companies', { name: 'Huber', tradeIds: [], phones: ['01 234'] });
+  store.savePerson(c.id, { name: 'Fr. Maier', phone: '0664 1' });
+  const p = store.peopleOf(store.get('companies', c.id))[0];
+  const td = store.create('todos', { title: 'Nochmal anrufen', due: '2026-12-10', time: '09:30', companyId: c.id, personId: p.id, notes: 'Angebot' });
+  eq(store.todoPerson(td).name, 'Fr. Maier');
+  const ev = store.todoEvent(td);
+  eq([ev.title, ev.date, ev.time, ev.description], ['Huber: Nochmal anrufen', '2026-12-10', '09:30', 'Huber\nFr. Maier\n0664 1\nAngebot']);
+  ok(utils.makeIcs(ev).includes('SUMMARY:Huber: Nochmal anrufen') && utils.makeIcs(ev).includes('DTSTART:'), 'timed calendar event');
+  store.removePerson(c.id, p.id);
+  eq(store.todoPerson(store.get('todos', td.id)), null, 'a removed person is no longer shown');
+  eq(store.todoEvent({ id: 'x', title: 'Fliesen aussuchen', due: '2026-12-11' }).description, '', 'todo without company');
+  store.remove('todos', td.id); store.remove('companies', c.id);
+});
+
 test('document dates: read from PDF/EXIF bytes, periods, month groups, origin', () => {
   eq(utils.embeddedDate('%PDF-1.7 ... /Producer (Word) /CreationDate (D:20260312094500+01\'00\') /ModDate (D:20260401)'), '2026-03-12');
   eq(utils.embeddedDate('<x:xmpmeta><xmp:CreateDate>2025-11-03T10:00:00Z</xmp:CreateDate>'), '2025-11-03');
@@ -254,6 +269,7 @@ test('every t() key used in the code exists in both languages', () => {
     ...model.DEFAULT_TRADES.map((x) => 'trade.d.' + x.key),
     ...['saved', 'saving', 'error'].map((x) => 'status.' + x),
     ...['overdue', 'today', 'week', 'later', 'someday', 'done'].map((x) => 'todo.g.' + x),
+    ...['tomorrow', 'in3', 'week', 'twoWeeks'].map((x) => 'todo.dueIn.' + x),
     ...['none', 'trade', 'tag', 'type', 'month'].map((x) => 'docs.group.' + x),
     ...['all', 'company', 'general', 'internal'].map((x) => 'docs.origin.' + x),
     ...['all', '30d', '12m', 'year', 'lastYear', 'custom'].map((x) => 'docs.period.' + x),
@@ -270,7 +286,7 @@ test('every t() key used in the code exists in both languages', () => {
 test('no unused translation keys (keeps the dictionary tidy)', () => {
   if (!globalThis.__usedKeys) return;
   const used = new Set(globalThis.__usedKeys);
-  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
+  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'todo.dueIn.', 'nav.'];
   const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
   eq(unused, [], 'unused keys');
 });

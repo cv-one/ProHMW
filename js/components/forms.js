@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { openModal, toast } from '../ui.js';
 import { go } from '../router.js';
 import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRADE_COLORS, ASSIGNEES, CONTACT_CATEGORIES } from '../model.js';
-import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, hostOf, readFileDate } from '../utils.js';
+import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, hostOf, readFileDate, googleCalendarUrl } from '../utils.js';
 import { Dialog, Btn, Field, confirmDialog, Segmented } from './common.js';
 import { TagInput, withDraft, tagSuggestions } from './tags.js';
 import { getDocumentBlob } from '../sync.js';
@@ -283,26 +283,51 @@ function EntryForm({ company, entry, defaults, close }) {
 export const editTodo = (id, defaults = {}) =>
   openModal((close) => html`<${TodoForm} todo=${id && store.get('todos', id)} defaults=${defaults} close=${close} />`);
 
+const DUE_SHORTCUTS = [['tomorrow', 1], ['in3', 3], ['week', 7], ['twoWeeks', 14]];
+
 function TodoForm({ todo, defaults, close }) {
-  const [f, setF] = useState(() => todo ? { ...todo } : { title: '', notes: '', due: '', assignee: 'me', tradeId: null, companyId: null, done: false, ...defaults });
+  const [f, setF] = useState(() => {
+    if (todo) return { personId: '', time: '', ...todo };
+    const d = { title: '', notes: '', due: '', time: '', assignee: 'me', tradeId: null, companyId: null, personId: '', done: false, ...defaults };
+    if (d.companyId && !d.personId) d.personId = store.likelyPerson(d.companyId);
+    return d;
+  });
+  const people = store.peopleOf(store.get('companies', f.companyId));
   const save = (e) => {
     e.preventDefault();
     if (!f.title.trim()) return;
-    const data = { title: f.title.trim(), notes: f.notes, due: f.due, assignee: f.assignee, tradeId: f.tradeId || null, companyId: f.companyId || null, done: !!f.done, doneAt: f.done ? (todo?.doneAt || new Date().toISOString()) : null };
+    const data = { title: f.title.trim(), notes: f.notes, due: f.due, time: f.due ? f.time || '' : '', assignee: f.assignee, tradeId: f.tradeId || null, companyId: f.companyId || null,
+      personId: f.companyId && people.some((p) => p.id === f.personId) ? f.personId : '', done: !!f.done, doneAt: f.done ? (todo?.doneAt || new Date().toISOString()) : null };
     close(todo ? store.update('todos', todo.id, data) : store.create('todos', data));
   };
   const del = async () => { close(); if (await confirmDialog(t('todo.confirmDelete'))) store.remove('todos', todo.id); };
   return html`<form onSubmit=${save}>
     <${Dialog} title=${todo ? t('todo.edit') : t('todo.new')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${todo && del} />`}>
       <div class="form-grid">
-        <${Field} label=${t('todo.title')} class="span2"><input required autofocus ...${val(setF, f, 'title')} /><//>
+        <${Field} label=${t('todo.title')} class="span2"><input required autofocus placeholder=${f.companyId ? t('todo.titlePhCompany') : ''} ...${val(setF, f, 'title')} /><//>
         <${Field} label=${t('todo.assignee')} class="span2" group>
           <${Segmented} value=${f.assignee} onChange=${(v) => setF({ ...f, assignee: v })} options=${ASSIGNEES.map((a) => ({ value: a, label: personName(a) }))} />
         <//>
-        <${Field} label=${t('todo.due')}><input type="date" ...${val(setF, f, 'due')} /><//>
-        <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v, companyId: null })} /><//>
-        <${Field} label=${t('common.company')} class="span2"><${CompanySelect} value=${f.companyId} tradeId=${f.tradeId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
+        <div class="span2 due-row">
+          <${Field} label=${t('todo.due')}><input type="date" ...${val(setF, f, 'due')} /><//>
+          <${Field} label=${t('todo.time')}><input type="time" disabled=${!f.due} ...${val(setF, f, 'time')} /><//>
+        </div>
+        <div class="chip-select span2 due-shortcuts">
+          ${DUE_SHORTCUTS.map(([k, n]) => html`<button type="button" key=${k} class=${cx('chip', f.due === addDays(todayStr(), n) && 'on')}
+            onClick=${() => setF({ ...f, due: addDays(todayStr(), n) })}>${t('todo.dueIn.' + k)}</button>`)}
+          ${f.due && html`<button type="button" class="chip" onClick=${() => setF({ ...f, due: '', time: '' })}><${Icon} name="x" size=${11} />${t('todo.noDue')}</button>`}
+        </div>
+        <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v, companyId: null, personId: '' })} /><//>
+        <${Field} label=${t('common.company')}><${CompanySelect} value=${f.companyId} tradeId=${f.tradeId}
+          onChange=${(v) => setF({ ...f, companyId: v, personId: v ? store.likelyPerson(v) : '' })} /><//>
+        ${people.length > 0 && html`<${Field} label=${t('todo.person')} class="span2">
+          <select value=${f.personId || ''} onChange=${(e) => setF({ ...f, personId: e.target.value })}>
+            <option value="">${t('common.none')}</option>
+            ${people.map((p) => html`<option value=${p.id}>${p.name}${p.role ? ' · ' + p.role : ''}${p.phone ? ' · ' + p.phone : ''}</option>`)}
+          </select><//>`}
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+        ${f.due && f.title.trim() && html`<div class="span2"><${Btn} small icon="calendar" label=${t('todo.addToCalendar')} title=${t('todo.calendarHint')}
+          href=${googleCalendarUrl(store.todoEvent({ ...f, id: todo?.id || '' }))} target="_blank" /></div>`}
         ${todo && html`<label class="check span2"><input type="checkbox" checked=${f.done} onChange=${(e) => setF({ ...f, done: e.target.checked })} /> ${t('todo.done')}</label>`}
       </div>
     <//>
