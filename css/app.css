@@ -577,6 +577,11 @@ a.doc-open { text-decoration: none !important; }
 .general-docs-head { display: flex; align-items: center; gap: 6px; }
 .general-docs .list { margin-top: 4px; }
 
+.filter-row { margin-top: -6px; gap: 8px 14px; }
+.select-label { display: inline-flex; align-items: center; gap: 6px; }
+.select-sm { width: auto; min-height: 26px; padding: 2px 6px; font-size: 12px; }
+.date-range { display: inline-flex; align-items: center; gap: 4px; }
+
 /* tag field in the document dialog */
 .tag-field { display: flex; flex-direction: column; gap: 8px; }
 .tag-input {

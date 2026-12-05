@@ -2,14 +2,15 @@
 // dialog and resolves with the saved item (or undefined if cancelled).
 import { html, useState } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
-import { t, personName } from '../i18n.js';
+import { t, personName, fmtDate } from '../i18n.js';
 import * as store from '../store.js';
 import { openModal, toast } from '../ui.js';
 import { go } from '../router.js';
 import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRADE_COLORS, ASSIGNEES, CONTACT_CATEGORIES } from '../model.js';
-import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, hostOf } from '../utils.js';
+import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, hostOf, readFileDate } from '../utils.js';
 import { Dialog, Btn, Field, confirmDialog, Segmented } from './common.js';
 import { TagInput, withDraft, tagSuggestions } from './tags.js';
+import { getDocumentBlob } from '../sync.js';
 
 const val = (setF, f, k) => ({ value: f[k] ?? '', onInput: (e) => setF({ ...f, [k]: e.target.value }) });
 
@@ -407,14 +408,28 @@ export const editDocument = (id) =>
   openModal((close) => html`<${DocForm} doc=${store.get('documents', id)} close=${close} />`);
 
 function DocForm({ doc, close }) {
-  const [f, setF] = useState({ ...doc, tags: doc.tags || [] });
+  const [f, setF] = useState({ ...doc, tags: doc.tags || [], date: store.itemDate(doc), dateSource: doc.dateSource || '' });
   const [draft, setDraft] = useState('');
+  const [reading, setReading] = useState(false);
   const known = store.tagNames('documents');
+  const readDate = async () => {
+    setReading(true);
+    try {
+      const found = await readFileDate(await getDocumentBlob(doc));
+      if (!found) toast(t('docs.noDate'));
+      else {
+        setF((prev) => ({ ...prev, date: found.date, dateSource: found.source }));
+        toast(found.source === 'file' ? t('docs.dateFound', { d: fmtDate(found.date) }) : t('docs.dateModified', { d: fmtDate(found.date) }));
+      }
+    } catch { toast(t('docs.missing')); }
+    setReading(false);
+  };
   const save = (e) => {
     e.preventDefault();
     close(store.update('documents', doc.id, {
       name: f.name.trim() || doc.name, tradeId: f.tradeId || null, companyId: f.companyId || null,
       contactId: f.contactId || null, tags: withDraft(f.tags, draft, known), notes: f.notes || '',
+      date: f.date || store.itemDate(doc), dateSource: f.dateSource || '',
     }));
   };
   const del = async () => { close(); if (await confirmDialog(t('docs.confirmDelete', { name: doc.name }))) { store.remove('documents', doc.id); toast(t('common.deleted')); } };
@@ -422,8 +437,14 @@ function DocForm({ doc, close }) {
     <${Dialog} title=${t('docs.edit')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${del} />`}>
       <div class="form-grid">
         <${Field} label=${t('docs.name')} class="span2"><input required ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('docs.date')} group hint=${t('docs.uploadedOn', { d: fmtDate(doc.createdAt) })}>
+          <div class="input-with-btn">
+            <input type="date" value=${f.date} onInput=${(e) => setF({ ...f, date: e.target.value, dateSource: 'manual' })} aria-label=${t('docs.date')} />
+            <${Btn} small kind="ghost" icon="sparkle" title=${t('docs.readDate')} label=${t('docs.readDateShort')} disabled=${reading} onClick=${readDate} />
+          </div>
+        <//>
         <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v })} /><//>
-        <${Field} label=${t('common.company')}><${CompanySelect} value=${f.companyId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
+        <${Field} label=${t('common.company')} class="span2" hint=${!f.companyId && !f.contactId ? t('docs.internalHint') : ''}><${CompanySelect} value=${f.companyId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
         ${(store.generalContacts().length > 0 || f.contactId) && html`<${Field} label=${t('docs.general')} class="span2" hint=${t('docs.generalHint')}>
           <${GeneralSelect} value=${f.contactId} onChange=${(v) => setF({ ...f, contactId: v })} />
         <//>`}

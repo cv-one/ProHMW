@@ -8,7 +8,7 @@
 // import does today and what Google Drive sync will do in phase 2.
 
 import { emitter } from './emitter.js';
-import { uid, nowIso, debounce, todayStr, addDays, byKey, daysFromToday, fold, docKind } from './utils.js';
+import { uid, nowIso, debounce, todayStr, addDays, byKey, daysFromToday, fold, docKind, readFileDate } from './utils.js';
 import { kvGet, kvSet, fileSet, fileDel, fileClear } from './db.js';
 import { nextCompanyStatus, entryType } from './model.js';
 
@@ -295,8 +295,10 @@ export function followUp(id, title) {
 
 /** Store an uploaded file locally and create its document record. */
 export async function addDocument(file, links = {}) {
+  const found = await readFileDate(file);
   const doc = create('documents', {
     name: file.name || 'file', mime: file.type || '', size: file.size || 0,
+    date: found?.date || todayStr(), dateSource: found?.source || 'upload',
     tradeId: links.tradeId || null, companyId: links.companyId || null, entryId: links.entryId || null,
     contactId: links.contactId || null, tags: normalizeTags(links.tags, tagNames('documents')), notes: '',
   });
@@ -355,8 +357,14 @@ export const deleteTag = (col, tag) => retag(col, list(col).filter((x) => (x.tag
 
 export const DOC_KINDS = ['pdf', 'image', 'office', 'other'];
 
+/** A document's (or link's) date: its own `date`, else the day it was added. 'YYYY-MM-DD'. */
+export const itemDate = (x) => x.date || (x.createdAt || '').slice(0, 10);
+
+/** Where a document belongs: 'company' | 'general' | 'internal' (neither a company nor a General entry). */
+export const docOrigin = (d) => (get('companies', d.companyId) ? 'company' : get('contacts', d.contactId) ? 'general' : 'internal');
+
 /**
- * Groups documents or links for display. `by`: 'none' | 'trade' | 'tag' | 'type'.
+ * Groups documents or links for display. `by`: 'none' | 'trade' | 'tag' | 'type' | 'month'.
  * Returns [{ key, items }]; key null = "no trade" / "no tag". With 'tag', an item with
  * several tags appears in each of their groups.
  */
@@ -371,6 +379,10 @@ export function groupItems(items, by) {
     return groups(tags, (x, tag) => (x.tags || []).includes(tag), (x) => !(x.tags || []).length);
   }
   if (by === 'type') return groups(DOC_KINDS, (x, kind) => docKind(x) === kind);
+  if (by === 'month') {
+    const months = [...new Set(items.map((x) => itemDate(x).slice(0, 7)))].sort().reverse();
+    return groups(months, (x, month) => itemDate(x).slice(0, 7) === month);
+  }
   return items.length ? [{ key: 'all', items }] : [];
 }
 

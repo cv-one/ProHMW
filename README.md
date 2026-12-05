@@ -23,7 +23,7 @@ offers, orders), what we're still **waiting for**, todos for both of us, contact
 | Waiting | Every open request across all companies. Overdue ones come first. One click closes it, logs a follow-up or logs the reply |
 | Todos | Quick add, assign to me / partner / both, due dates grouped (overdue, today, next 7 days …), share |
 | Contacts | People (property management, architect …) plus all companies, A–Z, searchable |
-| Documents | Upload once (drag & drop on the Mac), link to a trade or company, **tags** (filter by tag; group by trade, tag or file type), open anywhere |
+| Documents | Upload once (drag & drop on the Mac), link to a trade, company or General entry or keep them internal, **tags**, **document date** (read from PDF metadata / photo EXIF, editable), filter by tag, period and source, sort by date or name, group by trade, tag, type or month |
 | General | Everything about the flat that isn't the renovation: property management, insurance, energy & internet, authorities, bank … with contract/policy numbers (tap to copy) and their own documents |
 | Links | Useful websites with tags, tag filter, sorting (A–Z, newest, website) and grouping (tag, trade) |
 | Tags | Select several documents or links and tag them at once; rename or delete a tag everywhere |

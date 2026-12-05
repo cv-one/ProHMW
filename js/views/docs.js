@@ -4,12 +4,12 @@
 // select several documents to tag them in one go.
 import { html, useState } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
-import { t, fmtDate } from '../i18n.js';
+import { t, fmtDate, fmtMonth } from '../i18n.js';
 import * as store from '../store.js';
 import { toast } from '../ui.js';
 import { getPrefs, setPrefs } from '../prefs.js';
 import { isConnected } from '../sync.js';
-import { fileSize, pickFiles, matches, byKey, cx } from '../utils.js';
+import { fileSize, pickFiles, matches, cx, inPeriod } from '../utils.js';
 import { ViewHeader, Empty, Btn, TradeChip, Segmented, openDocument, docIcon } from '../components/common.js';
 import { editDocument } from '../components/forms.js';
 import { TagBar, SelectionBar, SelectBox, activeTags } from '../components/tags.js';
@@ -28,11 +28,18 @@ export function UploadButton({ links = {}, small }) {
 /**
  * List of documents. `selected` (array of ids) turns on selection mode: a tap
  * then (de)selects instead of opening. `hideTrade`: the list is already grouped by trade.
+ * `sort`: 'new' (default) | 'old' | 'name'.
  */
-export function DocList({ docs, compact, hideTrade, selected, onToggle }) {
+export const DOC_SORTERS = {
+  new: (a, b) => store.itemDate(b).localeCompare(store.itemDate(a)) || (b.createdAt || '').localeCompare(a.createdAt || ''),
+  old: (a, b) => store.itemDate(a).localeCompare(store.itemDate(b)) || (a.createdAt || '').localeCompare(b.createdAt || ''),
+  name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }),
+};
+
+export function DocList({ docs, compact, hideTrade, selected, onToggle, sort = 'new' }) {
   if (!docs.length) return html`<p class="muted pad small">${t('docs.none')}</p>`;
   const selecting = !!selected;
-  return html`<div class="list">${[...docs].sort(byKey((d) => d.createdAt, -1)).map((d) => {
+  return html`<div class="list">${[...docs].sort(DOC_SORTERS[sort] || DOC_SORTERS.new).map((d) => {
     const c = store.get('companies', d.companyId);
     const g = store.get('contacts', d.contactId);
     const isSel = selecting && selected.includes(d.id);
@@ -42,7 +49,7 @@ export function DocList({ docs, compact, hideTrade, selected, onToggle }) {
         <span class="doc-icon"><${Icon} name=${docIcon(d)} size=${compact ? 15 : 18} /></span>
         <span class="doc-main">
           <span class="doc-name">${d.name}</span>
-          ${!compact && html`<span class="doc-meta muted small">${fileSize(d.size)} · ${fmtDate(d.createdAt)}${d.notes ? ' · ' + d.notes : ''}</span>`}
+          ${!compact && html`<span class="doc-meta muted small" title=${t('docs.uploadedOn', { d: fmtDate(d.createdAt) })}>${fmtDate(store.itemDate(d))} · ${fileSize(d.size)}${d.notes ? ' · ' + d.notes : ''}</span>`}
           ${(d.tags || []).length > 0 && html`<span class="doc-tags">${d.tags.map((tag) => html`<span class="tag-label" key=${tag}>#${tag}</span>`)}</span>`}
         </span>
       </button>
@@ -59,12 +66,16 @@ export function DocList({ docs, compact, hideTrade, selected, onToggle }) {
   })}</div>`;
 }
 
-const GROUPS = ['none', 'trade', 'tag', 'type'];
+const GROUPS = ['none', 'trade', 'tag', 'type', 'month'];
+const ORIGINS = ['all', 'company', 'general', 'internal'];
+const PERIODS = ['all', '30d', '12m', 'year', 'lastYear', 'custom'];
+const SORTS = ['new', 'old', 'name'];
 
 export function groupLabel(by, key) {
   if (by === 'trade') return key ? store.get('trades', key)?.name : t('docs.general');
   if (by === 'tag') return key ? '#' + key : t('tags.none');
   if (by === 'type') return t('docs.type.' + key);
+  if (by === 'month') return fmtMonth(key);
   return '';
 }
 
@@ -85,12 +96,17 @@ export function DocsView() {
   const [closed, setClosed] = useState({});
   const [selected, setSelected] = useState(null); // null = not selecting
   const [drag, setDrag] = useState(false);
+  const [origin, setOrigin] = useState('all');
+  const [period, setPeriod] = useState({ id: 'all', from: '', to: '' });
   const group = GROUPS.includes(getPrefs().docsGroup) ? getPrefs().docsGroup : 'none';
+  const sort = SORTS.includes(getPrefs().docsSort) ? getPrefs().docsSort : 'new';
   const all = store.list('documents');
   const active = activeTags('documents', tagFilter);
   const trades = store.tradesSorted().filter((tr) => all.some((d) => d.tradeId === tr.id));
   const shown = all.filter((d) => (trade === 'all' || (trade === 'none' ? !d.tradeId : d.tradeId === trade))
     && active.every((tag) => (d.tags || []).includes(tag))
+    && (origin === 'all' || store.docOrigin(d) === origin)
+    && inPeriod(store.itemDate(d), period.id, period.from, period.to)
     && matches(q, d.name, d.notes, ...(d.tags || []), store.get('companies', d.companyId)?.name,
       store.get('trades', d.tradeId)?.name, store.get('contacts', d.contactId)?.name));
   const groups = store.groupItems(shown, group);
@@ -100,7 +116,8 @@ export function DocsView() {
   const onDrop = (e) => { e.preventDefault(); setDrag(false); upload([...(e.dataTransfer?.files || [])], links); };
   const sel = selected && selected.filter((id) => store.get('documents', id));
   const toggle = (id) => setSelected(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
-  const list = (docs) => html`<${DocList} docs=${docs} hideTrade=${group === 'trade'} selected=${sel} onToggle=${toggle} />`;
+  const list = (docs) => html`<${DocList} docs=${docs} hideTrade=${group === 'trade'} selected=${sel} onToggle=${toggle} sort=${sort} />`;
+  const filtered = origin !== 'all' || period.id !== 'all';
 
   return html`<div class=${cx('view', drag && 'dragging')} onDragOver=${(e) => { e.preventDefault(); setDrag(true); }} onDragLeave=${(e) => e.currentTarget === e.target && setDrag(false)} onDrop=${onDrop}>
     <${ViewHeader} title=${t('nav.docs')} icon="docs" subtitle=${t('docs.subtitle', { n: all.length })}
@@ -112,6 +129,26 @@ export function DocsView() {
       ${all.length > 0 && html`<div class="toolbar-group"><span class="muted small">${t('docs.groupBy')}</span>
         <${Segmented} small value=${group} onChange=${(v) => setPrefs({ docsGroup: v })} options=${GROUPS.map((g) => ({ value: g, label: t('docs.group.' + g) }))} /></div>`}
     </div>
+    ${all.length > 0 && html`<div class="toolbar filter-row">
+      <label class="select-label"><span class="muted small">${t('docs.origin')}</span>
+        <select class="select-sm" value=${origin} onChange=${(e) => setOrigin(e.target.value)}>
+          ${ORIGINS.map((o) => html`<option value=${o}>${t('docs.origin.' + o)}</option>`)}
+        </select></label>
+      <label class="select-label"><span class="muted small">${t('docs.period')}</span>
+        <select class="select-sm" value=${period.id} onChange=${(e) => setPeriod({ ...period, id: e.target.value })}>
+          ${PERIODS.map((p) => html`<option value=${p}>${t('docs.period.' + p)}</option>`)}
+        </select></label>
+      ${period.id === 'custom' && html`<span class="date-range">
+        <input type="date" class="select-sm" value=${period.from} max=${period.to || undefined} onInput=${(e) => setPeriod({ ...period, from: e.target.value })} aria-label=${t('docs.from')} />
+        <span class="muted">–</span>
+        <input type="date" class="select-sm" value=${period.to} min=${period.from || undefined} onInput=${(e) => setPeriod({ ...period, to: e.target.value })} aria-label=${t('docs.to')} /></span>`}
+      <label class="select-label"><span class="muted small">${t('links.sortBy')}</span>
+        <select class="select-sm" value=${sort} onChange=${(e) => setPrefs({ docsSort: e.target.value })}>
+          ${SORTS.map((s) => html`<option value=${s}>${t('docs.sort.' + s)}</option>`)}
+        </select></label>
+      ${filtered && html`<button type="button" class="link-btn small" onClick=${() => { setOrigin('all'); setPeriod({ id: 'all', from: '', to: '' }); }}>${t('docs.resetFilters')}</button>`}
+      ${(filtered || q || active.length > 0) && html`<span class="muted small">${t('docs.shown', { n: shown.length, total: all.length })}</span>`}
+    </div>`}
     <${TagBar} col="documents" active=${active} onChange=${setTagFilter} />
     ${sel && html`<${SelectionBar} col="documents" selected=${sel} all=${shown.map((d) => d.id)} onChange=${setSelected} onDone=${() => setSelected(null)} />`}
     ${all.length === 0

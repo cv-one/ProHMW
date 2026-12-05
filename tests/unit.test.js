@@ -220,6 +220,27 @@ test('company contact people: old single name, add/edit/remove, likely person fo
   store.remove('companies', c.id);
 });
 
+test('document dates: read from PDF/EXIF bytes, periods, month groups, origin', () => {
+  eq(utils.embeddedDate('%PDF-1.7 ... /Producer (Word) /CreationDate (D:20260312094500+01\'00\') /ModDate (D:20260401)'), '2026-03-12');
+  eq(utils.embeddedDate('<x:xmpmeta><xmp:CreateDate>2025-11-03T10:00:00Z</xmp:CreateDate>'), '2025-11-03');
+  eq(utils.embeddedDate('Exif..2026:02:14 18:30:00..2026:02:10 09:15:22..'), '2026-02-10', 'earliest EXIF date = taken');
+  eq(utils.embeddedDate('/ModDate (D:20240105)'), '2024-01-05', 'modification date as last resort');
+  eq(utils.embeddedDate('nothing here 1234:99:99 00:00:00 /CreationDate (D:18990101)'), '', 'implausible dates ignored');
+  const today = utils.todayStr(), year = today.slice(0, 4);
+  ok(utils.inPeriod(today, '30d') && !utils.inPeriod(utils.addDays(today, -40), '30d'));
+  ok(utils.inPeriod(year + '-01-01', 'year') && utils.inPeriod((+year - 1) + '-06-01', 'lastYear'));
+  ok(utils.inPeriod('2026-03-05', 'custom', '2026-03-01', '2026-03-31') && !utils.inPeriod('2026-04-01', 'custom', '', '2026-03-31'));
+  ok(utils.inPeriod('', 'all') && !utils.inPeriod('', 'year'));
+  const comp = store.create('companies', { name: 'X' });
+  const a = store.create('documents', { name: 'a.pdf', date: '2026-03-12', companyId: comp.id });
+  const b = store.create('documents', { name: 'b.jpg', date: '2026-03-01' });
+  const c = store.create('documents', { name: 'c.pdf', date: '2025-12-24' });
+  eq(store.groupItems([a, b, c], 'month').map((g) => [g.key, g.items.length]), [['2026-03', 2], ['2025-12', 1]]);
+  eq([a, b].map(store.docOrigin), ['company', 'internal']);
+  eq(store.itemDate({ createdAt: '2026-05-06T10:00:00Z' }), '2026-05-06', 'older documents fall back to the upload day');
+  [a, b, c].forEach((d) => store.remove('documents', d.id)); store.remove('companies', comp.id);
+});
+
 /* ---------------- i18n ---------------- */
 
 test('every t() key used in the code exists in both languages', () => {
@@ -233,7 +254,10 @@ test('every t() key used in the code exists in both languages', () => {
     ...model.DEFAULT_TRADES.map((x) => 'trade.d.' + x.key),
     ...['saved', 'saving', 'error'].map((x) => 'status.' + x),
     ...['overdue', 'today', 'week', 'later', 'someday', 'done'].map((x) => 'todo.g.' + x),
-    ...['none', 'trade', 'tag', 'type'].map((x) => 'docs.group.' + x),
+    ...['none', 'trade', 'tag', 'type', 'month'].map((x) => 'docs.group.' + x),
+    ...['all', 'company', 'general', 'internal'].map((x) => 'docs.origin.' + x),
+    ...['all', '30d', '12m', 'year', 'lastYear', 'custom'].map((x) => 'docs.period.' + x),
+    ...['new', 'old', 'name'].map((x) => 'docs.sort.' + x),
     ...store.DOC_KINDS.map((x) => 'docs.type.' + x),
     ...['name', 'new', 'site'].map((x) => 'links.sort.' + x),
     ...model.CONTACT_CATEGORIES.map((x) => 'gcat.' + x.id),
@@ -246,7 +270,7 @@ test('every t() key used in the code exists in both languages', () => {
 test('no unused translation keys (keeps the dictionary tidy)', () => {
   if (!globalThis.__usedKeys) return;
   const used = new Set(globalThis.__usedKeys);
-  const dynamicPrefixes = ['docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
+  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
   const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
   eq(unused, [], 'unused keys');
 });

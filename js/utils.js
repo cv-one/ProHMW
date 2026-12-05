@@ -63,6 +63,52 @@ export const splitList = (s) => String(s || '').split(/[\n;,]+/).map((x) => x.tr
 /** Lowercase + strip accents, for search. */
 export const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+/**
+ * The date stored inside a file, from its bytes as a latin1 string: a PDF's creation
+ * date (or XMP CreateDate), else the earliest EXIF date of a photo (= when it was taken),
+ * else a PDF's modification date. Returns 'YYYY-MM-DD' or ''.
+ */
+export function embeddedDate(text) {
+  const ymd = (y, m, d) => (y >= 1990 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${z(m)}-${z(d)}` : '');
+  const first = (re) => { const m = re.exec(text); return m ? ymd(+m[1], +m[2], +m[3]) : ''; };
+  const created = first(/\/CreationDate\s*\(D:(\d{4})(\d{2})(\d{2})/) || first(/xmp:CreateDate(?:>|=["'])(\d{4})-(\d{2})-(\d{2})/);
+  if (created) return created;
+  const exif = [...text.matchAll(/(\d{4}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}/g)].map((m) => ymd(+m[1], +m[2], +m[3])).filter(Boolean).sort();
+  return exif[0] || first(/\/ModDate\s*\(D:(\d{4})(\d{2})(\d{2})/);
+}
+
+/**
+ * Best guess for a document's date: { date, source: 'file' | 'modified' } or null.
+ * 'file' = found inside the file (PDF metadata, photo EXIF); 'modified' = the file's last-modified time.
+ */
+export async function readFileDate(blob) {
+  if (!blob) return null;
+  try {
+    const decode = async (part) => new TextDecoder('latin1').decode(await part.arrayBuffer());
+    // The PDF info dictionary is often at the end, EXIF at the start.
+    let text = await decode(blob.slice(0, 256 * 1024));
+    if (blob.size > 256 * 1024) text += await decode(blob.slice(Math.max(256 * 1024, blob.size - 128 * 1024)));
+    const date = embeddedDate(text);
+    if (date) return { date, source: 'file' };
+  } catch { /* unreadable: fall back below */ }
+  return blob.lastModified ? { date: toDateStr(new Date(blob.lastModified)), source: 'modified' } : null;
+}
+
+/** Is 'YYYY-MM-DD' inside a period? period: 'all' | '30d' | '12m' | 'year' | 'lastYear' | 'custom' (from/to, both optional). */
+export function inPeriod(date, period, from = '', to = '') {
+  if (!period || period === 'all') return true;
+  if (!date) return false;
+  const today = todayStr(), year = today.slice(0, 4);
+  switch (period) {
+    case '30d': return date >= addDays(today, -30) && date <= today;
+    case '12m': return date >= addDays(today, -365) && date <= today;
+    case 'year': return date.startsWith(year);
+    case 'lastYear': return date.startsWith(String(+year - 1));
+    case 'custom': return (!from || date >= from) && (!to || date <= to);
+    default: return true;
+  }
+}
+
 /** Rough file type of a document, for grouping: 'pdf' | 'image' | 'office' | 'other'. */
 export function docKind(doc) {
   const mime = doc.mime || '', name = String(doc.name || '').toLowerCase();

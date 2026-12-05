@@ -11,7 +11,8 @@ const defaults = {
   expanded: {},        // explorer tree: tradeId -> bool
   sections: {},        // explorer sections collapsed state
   todoFilter: 'open',
-  docsGroup: 'none',   // documents page: 'none' | 'trade' | 'tag' | 'type'
+  docsGroup: 'none',   // documents page: 'none' | 'trade' | 'tag' | 'type' | 'month'
+  docsSort: 'new',     // documents page: 'new' | 'old' | 'name'
   linksSort: 'name',   // links page: 'name' | 'new' | 'site'
   linksGroup: 'none',  // links page: 'none' | 'tag' | 'trade'
 };

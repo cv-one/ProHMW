@@ -309,6 +309,34 @@ const D = {
   'gcat.services': ['Services', 'Dienstleister'],
   'gcat.neighbours': ['Neighbours', 'Nachbarn'],
   'gcat.other': ['Other', 'Sonstiges'],
+  'docs.date': ['Document date', 'Dokumentdatum'],
+  'docs.uploadedOn': ['Uploaded {d}', 'Hochgeladen am {d}'],
+  'docs.readDate': ['Read the date from the file (PDF metadata, photo date)', 'Datum aus der Datei lesen (PDF-Metadaten, Aufnahmedatum)'],
+  'docs.readDateShort': ['From file', 'Aus Datei'],
+  'docs.dateFound': ['Date taken from the file: {d}', 'Datum aus der Datei übernommen: {d}'],
+  'docs.dateModified': ['No date inside the file – using its last-modified date: {d}', 'Kein Datum in der Datei – Änderungsdatum übernommen: {d}'],
+  'docs.noDate': ['No date found in the file', 'Kein Datum in der Datei gefunden'],
+  'docs.internalHint': ['Without a company or General entry, the document counts as internal.', 'Ohne Firma und ohne Allgemein-Eintrag gilt das Dokument als intern.'],
+  'docs.origin': ['Belongs to', 'Zuordnung'],
+  'docs.origin.all': ['All', 'Alle'],
+  'docs.origin.company': ['Companies', 'Firmen'],
+  'docs.origin.general': ['General', 'Allgemein'],
+  'docs.origin.internal': ['Internal', 'Intern'],
+  'docs.period': ['Period', 'Zeitraum'],
+  'docs.period.all': ['Any time', 'Alle'],
+  'docs.period.30d': ['Last 30 days', 'Letzte 30 Tage'],
+  'docs.period.12m': ['Last 12 months', 'Letzte 12 Monate'],
+  'docs.period.year': ['This year', 'Dieses Jahr'],
+  'docs.period.lastYear': ['Last year', 'Letztes Jahr'],
+  'docs.period.custom': ['From – to …', 'Von – bis …'],
+  'docs.from': ['From', 'Von'],
+  'docs.to': ['To', 'Bis'],
+  'docs.sort.new': ['Newest first', 'Neueste zuerst'],
+  'docs.sort.old': ['Oldest first', 'Älteste zuerst'],
+  'docs.sort.name': ['Name A–Z', 'Name A–Z'],
+  'docs.group.month': ['Month', 'Monat'],
+  'docs.resetFilters': ['Reset', 'Zurücksetzen'],
+  'docs.shown': ['{n} of {total}', '{n} von {total}'],
   'docs.confirmDelete': ['Delete "{name}"?', '„{name}“ löschen?'],
 
   // notes
@@ -488,6 +516,12 @@ export function fmtDate(s, opts) {
   const d = parseDate(s);
   if (!d) return '';
   return new Intl.DateTimeFormat(locale(), opts || { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
+
+/** 'YYYY-MM' → "March 2026" / "März 2026". */
+export function fmtMonth(ym) {
+  const d = parseDate(ym + '-01');
+  return d ? new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(d) : ym;
 }
 
 /** Clock time of an ISO timestamp, e.g. "14:05". */
