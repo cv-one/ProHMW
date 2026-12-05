@@ -1,0 +1,187 @@
+// Sync tests: runs the real server script (server/Code.gs) against an
+// in-memory fake of Google Drive, with the app's sync code talking to it.
+
+const mem = {};
+if (!globalThis.localStorage) globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+if (!globalThis.navigator) globalThis.navigator = { language: 'en-GB' };
+const log = globalThis.console?.log ? (...a) => console.log(...a) : (...a) => print(...a);
+
+let passed = 0, failed = 0;
+async function test(name, fn) {
+  try { await fn(); passed++; }
+  catch (e) { failed++; log('✗ ' + name + '\n    ' + ((e && e.message) || e)); }
+}
+const eq = (a, b, msg = '') => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error(`${msg} expected ${B} but got ${A}`); };
+const ok = (v, msg = 'expected truthy') => { if (!v) throw new Error(msg); };
+const later = (iso, ms) => new Date(new Date(iso).getTime() + ms).toISOString();
+
+/* ---------------- fake Apps Script services ---------------- */
+
+function fakeGoogle() {
+  let n = 0;
+  const files = new Map(), folders = new Map(), props = {};
+  const iter = (arr) => { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] }; };
+  const folder = (id) => ({
+    getId: () => id, getUrl: () => 'https://drive.google.com/drive/folders/' + id, isTrashed: () => folders.get(id).trashed,
+    getFoldersByName: (name) => iter([...folders].filter(([, f]) => f.parent === id && f.name === name && !f.trashed).map(([fid]) => folder(fid))),
+    getFilesByName: (name) => iter([...files].filter(([, f]) => f.parents.includes(id) && f.name === name && !f.trashed).map(([fid]) => file(fid))),
+    getFiles: () => iter([...files].filter(([, f]) => f.parents.includes(id) && !f.trashed).map(([fid]) => file(fid))),
+    createFolder: (name) => { const fid = 'folder' + (++n); folders.set(fid, { name, parent: id, trashed: false }); return folder(fid); },
+    createFile: (a, content, mime) => {
+      const fid = 'file' + (++n);
+      files.set(fid, typeof a === 'string' ? { name: a, content, mime, parents: [id], trashed: false } : { name: a.name, content: a.bytes, mime: a.mime, parents: [id], trashed: false });
+      return file(fid);
+    },
+  });
+  const file = (id) => {
+    const f = files.get(id);
+    return {
+      getId: () => id, getName: () => f.name, getUrl: () => 'https://drive.google.com/file/d/' + id,
+      getBlob: () => ({ getDataAsString: () => f.content, getBytes: () => f.content, getContentType: () => f.mime }),
+      setContent: (c) => { f.content = c; }, setDescription: (d) => { f.description = d; }, setTrashed: (v) => { f.trashed = v; },
+      getParents: () => iter(f.parents.map(folder)),
+    };
+  };
+  const services = {
+    DriveApp: {
+      createFolder: (name) => { const fid = 'folder' + (++n); folders.set(fid, { name, parent: null, trashed: false }); return folder(fid); },
+      getFolderById: (id) => { if (!folders.has(id)) throw new Error('not found'); return folder(id); },
+      getFileById: (id) => { if (!files.has(id)) throw new Error('not found'); return file(id); },
+    },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) },
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    ContentService: { createTextOutput: (text) => ({ text, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
+    Utilities: {
+      getUuid: () => Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2),
+      base64Decode: (s) => 'bytes:' + s, base64Encode: (b) => String(b).replace(/^bytes:/, ''),
+      newBlob: (bytes, mime, name) => ({ bytes, mime, name }), formatDate: (d) => d.toISOString().slice(0, 10),
+    },
+    Logger: { log: () => {} },
+  };
+  return { services, files, folders };
+}
+
+async function readText(path) {
+  if (typeof readFile === 'function') return readFile(path); // JavaScriptCore
+  const fs = await import('node:fs');
+  return fs.readFileSync(path, 'utf8');
+}
+
+const src = await readText('server/Code.gs');
+const fake = fakeGoogle();
+const names = Object.keys(fake.services);
+const gas = new Function(...names, src + '\nreturn { setup, resetKey, doPost, handle_, applyChanges_, changesSince_ };')(...names.map((k) => fake.services[k]));
+const KEY = gas.setup();
+const URL_ = 'https://script.google.com/macros/s/test/exec';
+// What a device sends/receives goes through JSON, like over the network:
+const server = (body) => JSON.parse(JSON.stringify(gas.handle_(JSON.parse(JSON.stringify(body)))));
+const viaPost = (body) => JSON.parse(gas.doPost({ postData: { contents: JSON.stringify(body) } }).text);
+
+const store = await import('../js/store.js');
+const sync = await import('../js/sync.js');
+store.disablePersistence();
+sync.setTransport(async (url, body) => { eq(url, URL_, 'url'); return viaPost(body); });
+
+/* ---------------- server ---------------- */
+
+await test('server: key is required', async () => {
+  eq(server({ op: 'ping', key: 'wrong' }).error, 'unauthorized');
+  eq(server({ op: 'ping' }).error, 'unauthorized');
+  const p = server({ op: 'ping', key: KEY });
+  ok(p.ok, 'ping ok'); eq(p.rev, 0); ok(/drive\.google\.com/.test(p.folderUrl), 'folder url');
+});
+
+await test('server: newest change wins, revisions only grow', () => {
+  const data = { rev: 0, items: {} };
+  gas.applyChanges_(data, { todos: [{ id: 'a', title: 'v1', updatedAt: '2026-01-01T00:00:00Z' }] });
+  gas.applyChanges_(data, { todos: [{ id: 'a', title: 'old', updatedAt: '2025-12-31T00:00:00Z' }] });
+  eq(data.items.todos.a.title, 'v1', 'older change ignored');
+  const r = gas.applyChanges_(data, { todos: [{ id: 'a', title: 'v2', updatedAt: '2026-01-02T00:00:00Z' }, { bad: true }] });
+  eq([r.accepted, data.items.todos.a.title, data.rev], [1, 'v2', 2]);
+  eq(gas.changesSince_(data, 1).todos.map((x) => x.title), ['v2']);
+  eq(gas.changesSince_(data, 2), {});
+});
+
+await test('server: documents upload, download, and only from our folder', () => {
+  const up = server({ op: 'upload', key: KEY, docId: 'd1', name: 'Grundriss.pdf', mime: 'application/pdf', data: 'SGVsbG8=' });
+  ok(up.ok && up.driveId, 'uploaded');
+  const down = server({ op: 'download', key: KEY, driveId: up.driveId });
+  eq([down.name, down.mime, down.data], ['Grundriss.pdf', 'application/pdf', 'SGVsbG8=']);
+  // a file elsewhere in Drive can't be read with the sync key
+  const other = fake.services.DriveApp.createFolder('Private').createFile('secret.txt', 'x', 'text/plain');
+  eq(server({ op: 'download', key: KEY, driveId: other.getId() }).error, 'not found');
+  // deleting the document (tombstone) moves the Drive file to the bin
+  server({ op: 'sync', key: KEY, since: 0, changes: { documents: [{ id: 'd1', name: 'Grundriss.pdf', driveId: up.driveId, updatedAt: '2026-01-01T00:00:00Z' }] } });
+  server({ op: 'sync', key: KEY, since: 0, changes: { documents: [{ id: 'd1', deleted: true, updatedAt: '2026-01-02T00:00:00Z' }] } });
+  ok(fake.files.get(up.driveId).trashed, 'trashed in Drive');
+});
+
+await test('server: keeps a daily backup', () => {
+  const names = [...fake.files.values()].filter((f) => !f.trashed).map((f) => f.name);
+  ok(names.includes('hmw-data.json'), 'data file');
+  ok(names.some((x) => /^hmw-backup-\d{4}-\d{2}-\d{2}\.json$/.test(x)), 'backup file');
+});
+
+/* ---------------- app ⇄ server ---------------- */
+
+let bathA;
+await test('device A connects and uploads its data', async () => {
+  ['bathroom', 'kitchen'].forEach((key, i) => store.create('trades', { key, name: key, order: i }));
+  bathA = store.tradesSorted()[0];
+  store.create('companies', { name: 'Huber', tradeIds: [bathA.id] });
+  store.create('todos', { title: 'Fliesen aussuchen', done: false });
+  store.updateSettings({ partnerName: 'P' });
+  await sync.connect(URL_, KEY);
+  eq(sync.sync.state, 'idle', 'state ' + sync.sync.error);
+  const all = server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes;
+  eq([all.trades.length, all.companies.length, all.todos.length, all.settings[0].partnerName], [2, 1, 1, 'P']);
+});
+
+await test('changes from another device arrive; newer edits win', async () => {
+  const todo = store.list('todos')[0];
+  // device B renames the todo (later) and adds a note
+  server({ op: 'sync', key: KEY, since: 0, changes: {
+    todos: [{ ...todo, title: 'Fliesen im Schauraum aussuchen', updatedAt: later(todo.updatedAt, 5000) }],
+    notes: [{ id: 'n1', title: 'Maße Bad', body: '2,40 × 1,85', updatedAt: later(todo.updatedAt, 6000) }],
+  } });
+  await sync.syncNow();
+  eq(store.get('todos', todo.id).title, 'Fliesen im Schauraum aussuchen');
+  eq(store.get('notes', 'n1').title, 'Maße Bad');
+  // an older edit from B does not overwrite
+  server({ op: 'sync', key: KEY, since: 0, changes: { todos: [{ ...todo, title: 'stale', updatedAt: '2000-01-01T00:00:00Z' }] } });
+  await sync.syncNow();
+  eq(store.get('todos', todo.id).title, 'Fliesen im Schauraum aussuchen');
+});
+
+await test('local edits and deletions reach the server', async () => {
+  const c = store.list('companies')[0];
+  store.update('companies', c.id, { phones: ['+43 1 234'] });
+  store.remove('notes', 'n1');
+  await sync.syncNow();
+  const all = server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes;
+  eq(all.companies.find((x) => x.id === c.id).phones, ['+43 1 234']);
+  eq(all.notes.find((x) => x.id === 'n1').deleted, true);
+});
+
+await test('a new device joining reuses the shared default trades', async () => {
+  const remote = server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes.trades;
+  // simulate a fresh phone: own default trades (other ids) + a company on its own "bathroom"
+  const own = store.create('trades', { key: 'bathroom', name: 'Bad / WC', order: 0 });
+  const comp = store.create('companies', { name: 'Novak', tradeIds: [own.id] });
+  const before = store.list('trades').length;
+  eq(store.adoptRemoteTrades(remote), 1, 'one trade matched');
+  eq(store.get('trades', own.id), null, 'local duplicate gone');
+  eq(store.list('trades').length, before - 1);
+  eq(store.get('companies', comp.id).tradeIds, [bathA.id], 'company now points to the shared trade');
+});
+
+await test('wrong key gives a clear error and keeps the device usable', async () => {
+  let msg = '';
+  try { await sync.connect(URL_, 'nope'); } catch (e) { msg = sync.errorText(e); }
+  ok(/key|Schlüssel/.test(msg), 'message: ' + msg);
+  try { await sync.connect('https://example.com/x', KEY); } catch (e) { msg = sync.errorText(e); }
+  ok(/URL/.test(msg), 'message: ' + msg);
+});
+
+log(`\nsync: ${passed} passed, ${failed} failed`);
+if (failed) { if (globalThis.process) process.exit(1); else throw new Error(failed + ' sync test(s) failed'); }

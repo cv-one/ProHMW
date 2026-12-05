@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Project HMW</title>
+  <meta name="description" content="Planning app for the apartment renovation">
+  <meta name="theme-color" content="#181818">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Project HMW">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Apply theme before first paint (avoids a white flash in dark mode).
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem('hmw.prefs') || '{}');
+        var t = p.theme || 'system';
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <script src="version.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="app"><div class="boot">Project HMW</div></div>
+  <noscript>Project HMW needs JavaScript.</noscript>
+</body>
+</html>

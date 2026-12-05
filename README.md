@@ -1,0 +1,117 @@
+# Project HMW
+
+Planning app for the apartment renovation: trades (bathroom, kitchen, walls, electrical, floors …),
+the companies for each trade, everything that happened with them (inquiries, calls, site visits,
+offers, orders), what we're still **waiting for**, todos for both of us, contacts, documents and notes.
+
+- **One app for Mac and Android.** It's an installable web app (PWA), so the same code runs on both
+  and new features show up everywhere at once.
+- **Works offline.** Data is stored on the device, and changes save immediately.
+- **English / Deutsch**, dark and light theme, a VS Code-style layout on the desktop and bottom
+  navigation on the phone.
+- **No build step, no dependencies to update.** Plain JavaScript modules plus one vendored 13 KB
+  UI library ([Preact](https://preactjs.com) + [htm](https://github.com/developit/htm)).
+
+## Features
+
+| Area | What it does |
+|---|---|
+| Overview | Key numbers (waiting, todos, offers, awarded trades, budget), trade cards, waiting list, next appointments, todos |
+| Trades | Companies per trade, **offer comparison** (lowest offer marked), budget vs. committed amount, todos, notes, documents |
+| Companies | Contact details (tap to call or mail, open the website), status pipeline (new → contacted → site visit → offer → hired / declined), **activity log** |
+| Activity log | Inquiry, call, e-mail, appointment (into Google Calendar or as an .ics file), offer (amount, valid until, PDF), follow-up, order, declined, note |
+| Waiting | Every open request across all companies. Overdue ones come first. One click closes it, logs a follow-up or logs the reply |
+| Todos | Quick add, assign to me / partner / both, due dates grouped (overdue, today, next 7 days …), share |
+| Contacts | People (property management, architect …) plus all companies, A–Z, searchable |
+| Documents | Upload once (drag & drop on the Mac), link to a trade or company, open anywhere |
+| Notes | Free text with autosave, optionally per trade, pin important ones |
+| Share | Any todo, note, entry or company: e-mail it to your partner, use Android's share menu (WhatsApp, Gmail …), or copy it |
+| Phone/e-mail finder | Paste a company's contact page and the app picks out the phone numbers and e-mail addresses |
+| Search | ⌘K / Ctrl+K: jump to anything or run a command |
+
+## Run it locally
+
+```sh
+cd ProHMW
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+## Install it as an app
+
+**Mac (Chrome or Edge):** open the app's address, then click the install icon in the address bar
+(or ⋮ → *Cast, save and share* → *Install page as app*). It opens in its own window with a Dock icon.
+**Mac (Safari):** *File → Add to Dock*.
+
+**Android (Pixel):** open the address in Chrome, then ⋮ → *Add to home screen* → *Install*.
+
+Updates install themselves: when a new version is online, the app shows *"New version available"*
+with the release notes, and you tap *Update now*.
+
+## Where the data lives
+
+Every device keeps a full copy in the browser (IndexedDB), so the app works offline and opens instantly.
+
+With **Google Drive sync** (*Settings → Google Drive sync*), a small Google Apps Script in your own
+Google account ([server/Code.gs](server/Code.gs)) stores everything in a `Project HMW` folder in your
+Drive: `hmw-data.json`, a `Documents/` folder and a daily backup. All devices sync with it,
+including your partner's phone, which you connect with a link. Setup:
+[docs/SYNC-SETUP.md](docs/SYNC-SETUP.md).
+
+*Settings → Data & backup* also has **Export** (a JSON file) and **Import / merge**.
+
+## Release a new version
+
+1. Make the change (and add or adjust tests in `tests/`).
+2. Run `./scripts/test.sh`.
+3. Add an entry at the **top** of `version.js` with a new version number and short notes in English
+   and German.
+4. Commit and push to `main`. GitHub Actions runs the tests and publishes to GitHub Pages.
+
+Installed apps pick up the new version the next time they open or come back to the foreground.
+
+## One-time GitHub setup
+
+1. Create the repository and push this folder.
+2. *Settings → Pages → Build and deployment → Source:* **GitHub Actions**.
+3. The app is then at `https://<your-user>.github.io/<repo>/`.
+
+GitHub Pages is free for public repositories. The code contains no personal data or secrets, and
+your project data never goes into the repo. For a private repository, GitHub Pages needs a paid plan;
+Cloudflare Pages (free) is the alternative.
+
+## Project structure
+
+```
+index.html              app shell
+version.js              version + release notes (single source of truth)
+sw.js                   service worker: offline cache + update detection
+manifest.webmanifest    install metadata (name, icons)
+css/app.css             all styles; colour tokens for dark/light at the top
+js/
+  main.js               start-up, layout, routing, keyboard shortcuts, updates
+  store.js              data store: CRUD, queries, merge/import/export
+  model.js              entry types, statuses, default trades
+  i18n.js               translations [English, German] + date/money formatting
+  utils.js              helpers (dates, phone/e-mail finder, calendar files …)
+  sync.js               Google Drive sync (talks to server/Code.gs)
+  db.js / prefs.js      IndexedDB wrapper / per-device preferences
+  router.js / ui.js     #/routes / dialogs, toasts, palette state
+  icons.js              inline SVG icons
+  components/           layout (activity bar, explorer, tabs, status bar), forms, palette
+  views/                one file per page
+  vendor/preact-htm.js  UI library (Preact 10 + htm 3.1.1, unmodified)
+server/Code.gs          sync server (Google Apps Script, runs in your Google account)
+tests/                  unit tests, sync tests (server against a fake Drive), "every module loads"
+scripts/test.sh         runs the tests (Node, or macOS' built-in JavaScriptCore)
+```
+
+## Common changes
+
+- **New text:** add a key to `js/i18n.js` with both languages: `'my.key': ['English', 'Deutsch']`.
+  The tests fail if a key is missing or unused.
+- **New log entry type:** add it to `ENTRY_TYPES` in `js/model.js`, plus `entry.<id>` and
+  `entry.titlePh.<id>` in `i18n.js`.
+- **New trade icon:** add an SVG path to `js/icons.js` and its name to `TRADE_ICONS` in `js/model.js`.
+- **New page:** add a file in `js/views/`, a `case` in `View()` in `js/main.js`, and a label in
+  `routeInfo()` in `js/components/layout.js`.

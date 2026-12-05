@@ -1,0 +1,352 @@
+// Edit dialogs for every kind of item. Each `edit*()` function opens a
+// dialog and resolves with the saved item (or undefined if cancelled).
+import { html, useState } from '../vendor/preact-htm.js';
+import { Icon } from '../icons.js';
+import { t, personName } from '../i18n.js';
+import * as store from '../store.js';
+import { openModal, toast } from '../ui.js';
+import { go } from '../router.js';
+import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRADE_COLORS, ASSIGNEES } from '../model.js';
+import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles } from '../utils.js';
+import { Dialog, Btn, Field, confirmDialog, Segmented } from './common.js';
+
+const val = (setF, f, k) => ({ value: f[k] ?? '', onInput: (e) => setF({ ...f, [k]: e.target.value }) });
+
+function Footer({ onCancel, onDelete, saveLabel }) {
+  return html`
+    ${onDelete && html`<${Btn} kind="danger-ghost" icon="trash" label=${t('common.delete')} onClick=${onDelete} />`}
+    <span class="spacer"></span>
+    <${Btn} label=${t('common.cancel')} onClick=${onCancel} />
+    <${Btn} kind="primary" type="submit" label=${saveLabel || t('common.save')} />`;
+}
+
+function TradeSelect({ value, onChange, allowEmpty = true }) {
+  return html`<select value=${value || ''} onChange=${(e) => onChange(e.target.value || null)}>
+    ${allowEmpty && html`<option value="">${t('common.none')}</option>`}
+    ${store.tradesSorted().map((tr) => html`<option value=${tr.id}>${tr.name}</option>`)}
+  </select>`;
+}
+
+function CompanySelect({ value, onChange, tradeId }) {
+  const list = (tradeId ? store.companiesOfTrade(tradeId) : store.list('companies')).sort((a, b) => a.name.localeCompare(b.name));
+  return html`<select value=${value || ''} onChange=${(e) => onChange(e.target.value || null)}>
+    <option value="">${t('common.none')}</option>
+    ${list.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+  </select>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Company                                                             */
+/* ------------------------------------------------------------------ */
+
+export const editCompany = (id, defaults = {}) =>
+  openModal((close) => html`<${CompanyForm} company=${id && store.get('companies', id)} defaults=${defaults} close=${close} />`, { wide: true });
+
+function CompanyForm({ company, defaults, close }) {
+  const [f, setF] = useState(() => company
+    ? { ...company, phonesText: (company.phones || []).join('\n'), emailsText: (company.emails || []).join('\n') }
+    : { name: '', tradeIds: defaults.tradeIds || [], website: '', phonesText: '', emailsText: '', contactPerson: '', address: '', notes: '', status: 'new' });
+  const [showExtract, setShowExtract] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [found, setFound] = useState(null);
+
+  const toggleTrade = (id) => setF({ ...f, tradeIds: f.tradeIds.includes(id) ? f.tradeIds.filter((x) => x !== id) : [...f.tradeIds, id] });
+  const addTo = (key, value) => {
+    const cur = splitList(f[key]);
+    if (!cur.includes(value)) setF((prev) => ({ ...prev, [key]: [...splitList(prev[key]), value].join('\n') }));
+  };
+
+  const save = (e) => {
+    e.preventDefault();
+    if (!f.name.trim()) return;
+    const data = {
+      name: f.name.trim(), tradeIds: f.tradeIds, website: f.website.trim(),
+      phones: splitList(f.phonesText), emails: splitList(f.emailsText).map((x) => x.toLowerCase()),
+      contactPerson: f.contactPerson.trim(), address: f.address.trim(), notes: f.notes, status: f.status,
+    };
+    const item = company ? store.update('companies', company.id, data) : store.create('companies', data);
+    close(item);
+    if (!company) go('/company/' + item.id);
+  };
+  const del = async () => {
+    if (await confirmDialog(t('company.confirmDelete', { name: company.name }))) { store.remove('companies', company.id); close(); go('/home'); }
+    else editCompany(company.id);
+  };
+
+  return html`<form onSubmit=${save}>
+    <${Dialog} wide title=${company ? t('company.edit') : t('company.new')} onClose=${() => close()}
+      footer=${html`<${Footer} onCancel=${() => close()} onDelete=${company && del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('company.name')} class="span2"><input required autofocus ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('company.trades')} class="span2" group>
+          <div class="chip-select">
+            ${store.tradesSorted().map((tr) => html`<button type="button" class=${cx('chip', f.tradeIds.includes(tr.id) && 'on')} onClick=${() => toggleTrade(tr.id)}>
+              <span class="dot" style=${`background:${tr.color}`}></span>${tr.name}</button>`)}
+          </div>
+        <//>
+        <${Field} label=${t('company.website')} group>
+          <div class="input-with-btn">
+            <input type="url" inputmode="url" placeholder="www.example.at" ...${val(setF, f, 'website')}
+              onBlur=${(e) => e.target.value && !/^https?:/i.test(e.target.value) && setF({ ...f, website: normalizeUrl(e.target.value) })} />
+            ${f.website && html`<${Btn} small kind="ghost" icon="external" href=${normalizeUrl(f.website)} target="_blank" title=${t('company.openWebsite')} />`}
+          </div>
+        <//>
+        <${Field} label=${t('company.status')}>
+          <select value=${f.status} onChange=${(e) => setF({ ...f, status: e.target.value })}>
+            ${COMPANY_STATUS.map((s) => html`<option value=${s}>${t('cstatus.' + s)}</option>`)}
+          </select>
+        <//>
+        <${Field} label=${t('company.phones')} hint=${t('common.onePerLine')}><textarea rows="2" ...${val(setF, f, 'phonesText')}></textarea><//>
+        <${Field} label=${t('company.emails')} hint=${t('common.onePerLine')}><textarea rows="2" ...${val(setF, f, 'emailsText')}></textarea><//>
+        <div class="span2">
+          <button type="button" class="link-btn" onClick=${() => setShowExtract(!showExtract)}>
+            <${Icon} name="sparkle" size=${14} /> ${t('extract.toggle')}
+          </button>
+          ${showExtract && html`<div class="extract-box">
+            <p class="hint">${t('extract.help')}</p>
+            <textarea rows="4" placeholder=${t('extract.placeholder')} value=${paste} onInput=${(e) => setPaste(e.target.value)}></textarea>
+            <div class="row-actions">
+              <${Btn} small icon="sparkle" label=${t('extract.run')} onClick=${() => setFound(extractContacts(paste))} disabled=${!paste.trim()} />
+              ${found && (found.phones.length + found.emails.length > 0) && html`<${Btn} small kind="ghost" label=${t('extract.addAll')}
+                onClick=${() => { setF((prev) => ({ ...prev,
+                  phonesText: [...new Set([...splitList(prev.phonesText), ...found.phones])].join('\n'),
+                  emailsText: [...new Set([...splitList(prev.emailsText), ...found.emails])].join('\n') })); }} />`}
+            </div>
+            ${found && html`<div class="found">
+              ${found.phones.length + found.emails.length === 0 && html`<span class="hint">${t('extract.none')}</span>`}
+              ${found.phones.map((p) => html`<button type="button" class="chip" onClick=${() => addTo('phonesText', p)}><${Icon} name="phone" size=${12} />${p}<${Icon} name="plus" size=${12} /></button>`)}
+              ${found.emails.map((m) => html`<button type="button" class="chip" onClick=${() => addTo('emailsText', m)}><${Icon} name="mail" size=${12} />${m}<${Icon} name="plus" size=${12} /></button>`)}
+            </div>`}
+          </div>`}
+        </div>
+        <${Field} label=${t('company.contactPerson')}><input ...${val(setF, f, 'contactPerson')} /><//>
+        <${Field} label=${t('company.address')}><input ...${val(setF, f, 'address')} /><//>
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+      </div>
+    <//>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Activity log entry                                                  */
+/* ------------------------------------------------------------------ */
+
+export const editEntry = (companyId, entryId, defaults = {}) =>
+  openModal((close) => html`<${EntryForm} company=${store.get('companies', companyId)} entry=${entryId && store.get('entries', entryId)} defaults=${defaults} close=${close} />`, { wide: true });
+
+function EntryForm({ company, entry, defaults, close }) {
+  const [f, setF] = useState(() => {
+    if (entry) return { ...entry, amount: entry.amount ?? '' };
+    const type = defaults.type || 'inquiry';
+    const ty = entryType(type);
+    return {
+      type, date: todayStr(), time: '', title: '', notes: '', amount: '', validUntil: '',
+      tradeId: defaults.tradeId || (company.tradeIds || [])[0] || null,
+      waiting: !!ty.wait, expectedBy: ty.wait ? addDays(todayStr(), ty.waitDays) : '',
+    };
+  });
+  const [files, setFiles] = useState([]);
+  const openOthers = store.waitingOfCompany(company.id).filter((w) => w.id !== entry?.id);
+  const ty = entryType(f.type);
+  // null = automatic: offers, orders and rejections close open items; calls/e-mails only if ticked.
+  const [closeOthersSel, setCloseOthers] = useState(defaults.closeOthers ?? null);
+  const closeOthers = closeOthersSel ?? !!ty.closes;
+
+  const setType = (type) => {
+    const n = entryType(type);
+    setF(entry ? { ...f, type } : { ...f, type, waiting: !!n.wait, expectedBy: n.wait ? addDays(f.date || todayStr(), n.waitDays) : '' });
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    const data = {
+      type: f.type, date: f.date || todayStr(), time: f.time || '', title: f.title.trim(), notes: f.notes,
+      amount: ty.amount ? parseAmount(f.amount) : null, validUntil: f.type === 'offer' ? f.validUntil : '',
+      tradeId: f.tradeId || null, waiting: !!f.waiting, expectedBy: f.waiting ? f.expectedBy : '',
+    };
+    let item;
+    if (entry) {
+      if (!data.waiting) data.closedAt = null;
+      item = store.update('entries', entry.id, data);
+    } else {
+      item = store.addEntry(company.id, data, { closeOpen: closeOthers && openOthers.length > 0 });
+    }
+    for (const file of files) await store.addDocument(file, { companyId: company.id, tradeId: data.tradeId, entryId: item.id });
+    close(item);
+  };
+  const del = async () => {
+    close();
+    if (await confirmDialog(t('entry.confirmDelete'))) store.remove('entries', entry.id);
+  };
+  const companyTrades = (company.tradeIds || []).map((id) => store.get('trades', id)).filter(Boolean);
+
+  return html`<form onSubmit=${save}>
+    <${Dialog} wide title=${(entry ? t('entry.edit') : t('entry.new')) + ' · ' + company.name} onClose=${() => close()}
+      footer=${html`<${Footer} onCancel=${() => close()} onDelete=${entry && del} />`}>
+      <div class="type-picker">
+        ${ENTRY_TYPES.map((x) => html`<button type="button" class=${cx('type-btn', f.type === x.id && 'on')} onClick=${() => setType(x.id)}>
+          <${Icon} name=${x.icon} size=${16} /><span>${t('entry.' + x.id)}</span></button>`)}
+      </div>
+      <div class="form-grid">
+        <${Field} label=${t('entry.title')} class="span2"><input autofocus placeholder=${t('entry.titlePh.' + f.type)} ...${val(setF, f, 'title')} /><//>
+        <${Field} label=${t('common.date')}><input type="date" required ...${val(setF, f, 'date')} /><//>
+        <${Field} label=${t('common.time')}><input type="time" ...${val(setF, f, 'time')} /><//>
+        ${ty.amount && html`<${Field} label=${t('entry.amount')}><input inputmode="decimal" placeholder="0,00" ...${val(setF, f, 'amount')} /><//>`}
+        ${f.type === 'offer' && html`<${Field} label=${t('entry.validUntil')}><input type="date" ...${val(setF, f, 'validUntil')} /><//>`}
+        ${companyTrades.length > 1 && html`<${Field} label=${t('common.trade')}>
+          <select value=${f.tradeId || ''} onChange=${(e) => setF({ ...f, tradeId: e.target.value || null })}>
+            ${companyTrades.map((tr) => html`<option value=${tr.id}>${tr.name}</option>`)}
+          </select><//>`}
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+        <div class="span2 waiting-box">
+          <label class="check"><input type="checkbox" checked=${f.waiting} onChange=${(e) => setF({ ...f, waiting: e.target.checked, expectedBy: f.expectedBy || addDays(todayStr(), 7) })} />
+            <${Icon} name="clock" size=${14} /> ${t('entry.waiting')}</label>
+          ${f.waiting && html`<label class="inline-field">${t('entry.expectedBy')} <input type="date" ...${val(setF, f, 'expectedBy')} /></label>`}
+        </div>
+        ${!entry && openOthers.length > 0 && html`<label class="check span2">
+          <input type="checkbox" checked=${closeOthers} onChange=${(e) => setCloseOthers(e.target.checked)} />
+          ${t('entry.closesOpen', { n: openOthers.length })}</label>`}
+        <div class="span2">
+          <${Btn} small icon="upload" label=${t('entry.attach')} onClick=${async () => setFiles([...files, ...(await pickFiles())])} />
+          ${files.map((file, i) => html`<span class="chip">${file.name} <small>${fileSize(file.size)}</small>
+            <button type="button" class="icon-btn" onClick=${() => setFiles(files.filter((_, j) => j !== i))}><${Icon} name="x" size=${12} /></button></span>`)}
+        </div>
+      </div>
+    <//>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Todo                                                                */
+/* ------------------------------------------------------------------ */
+
+export const editTodo = (id, defaults = {}) =>
+  openModal((close) => html`<${TodoForm} todo=${id && store.get('todos', id)} defaults=${defaults} close=${close} />`);
+
+function TodoForm({ todo, defaults, close }) {
+  const [f, setF] = useState(() => todo ? { ...todo } : { title: '', notes: '', due: '', assignee: 'me', tradeId: null, companyId: null, done: false, ...defaults });
+  const save = (e) => {
+    e.preventDefault();
+    if (!f.title.trim()) return;
+    const data = { title: f.title.trim(), notes: f.notes, due: f.due, assignee: f.assignee, tradeId: f.tradeId || null, companyId: f.companyId || null, done: !!f.done, doneAt: f.done ? (todo?.doneAt || new Date().toISOString()) : null };
+    close(todo ? store.update('todos', todo.id, data) : store.create('todos', data));
+  };
+  const del = async () => { close(); if (await confirmDialog(t('todo.confirmDelete'))) store.remove('todos', todo.id); };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${todo ? t('todo.edit') : t('todo.new')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${todo && del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('todo.title')} class="span2"><input required autofocus ...${val(setF, f, 'title')} /><//>
+        <${Field} label=${t('todo.assignee')} class="span2" group>
+          <${Segmented} value=${f.assignee} onChange=${(v) => setF({ ...f, assignee: v })} options=${ASSIGNEES.map((a) => ({ value: a, label: personName(a) }))} />
+        <//>
+        <${Field} label=${t('todo.due')}><input type="date" ...${val(setF, f, 'due')} /><//>
+        <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v, companyId: null })} /><//>
+        <${Field} label=${t('common.company')} class="span2"><${CompanySelect} value=${f.companyId} tradeId=${f.tradeId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+        ${todo && html`<label class="check span2"><input type="checkbox" checked=${f.done} onChange=${(e) => setF({ ...f, done: e.target.checked })} /> ${t('todo.done')}</label>`}
+      </div>
+    <//>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Contact person                                                      */
+/* ------------------------------------------------------------------ */
+
+export const editContact = (id, defaults = {}) =>
+  openModal((close) => html`<${ContactForm} contact=${id && store.get('contacts', id)} defaults=${defaults} close=${close} />`);
+
+function ContactForm({ contact, defaults, close }) {
+  const [f, setF] = useState(() => contact ? { ...contact } : { name: '', role: '', org: '', phone: '', email: '', address: '', notes: '', ...defaults });
+  const save = (e) => {
+    e.preventDefault();
+    if (!f.name.trim()) return;
+    const data = { name: f.name.trim(), role: f.role.trim(), org: f.org.trim(), phone: f.phone.trim(), email: f.email.trim().toLowerCase(), address: f.address.trim(), notes: f.notes };
+    close(contact ? store.update('contacts', contact.id, data) : store.create('contacts', data));
+  };
+  const del = async () => { close(); if (await confirmDialog(t('contact.confirmDelete', { name: contact.name }))) store.remove('contacts', contact.id); };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${contact ? t('contact.edit') : t('contact.new')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${contact && del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('contact.name')} class="span2"><input required autofocus ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('contact.role')}><input placeholder=${t('contact.rolePh')} ...${val(setF, f, 'role')} /><//>
+        <${Field} label=${t('contact.org')}><input ...${val(setF, f, 'org')} /><//>
+        <${Field} label=${t('contact.phone')}><input type="tel" ...${val(setF, f, 'phone')} /><//>
+        <${Field} label=${t('contact.email')}><input type="email" ...${val(setF, f, 'email')} /><//>
+        <${Field} label=${t('company.address')} class="span2"><input ...${val(setF, f, 'address')} /><//>
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+      </div>
+    <//>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Trade                                                               */
+/* ------------------------------------------------------------------ */
+
+export const editTrade = (id) =>
+  openModal((close) => html`<${TradeForm} trade=${id && store.get('trades', id)} close=${close} />`);
+
+function TradeForm({ trade, close }) {
+  const [f, setF] = useState(() => trade ? { ...trade, budget: trade.budget ?? '' } : { name: '', icon: 'tools', color: TRADE_COLORS[store.list('trades').length % TRADE_COLORS.length], status: 'planning', budget: '', notes: '' });
+  const save = (e) => {
+    e.preventDefault();
+    if (!f.name.trim()) return;
+    const data = { name: f.name.trim(), icon: f.icon, color: f.color, status: f.status, budget: parseAmount(f.budget), notes: f.notes };
+    const item = trade ? store.update('trades', trade.id, data) : store.create('trades', { ...data, order: store.list('trades').length });
+    close(item);
+    if (!trade) go('/trade/' + item.id);
+  };
+  const del = async () => {
+    close();
+    if (await confirmDialog(t('trade.confirmDelete', { name: trade.name }))) {
+      for (const c of store.companiesOfTrade(trade.id)) store.update('companies', c.id, { tradeIds: c.tradeIds.filter((x) => x !== trade.id) });
+      store.remove('trades', trade.id);
+      go('/home');
+    }
+  };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${trade ? t('trade.edit') : t('trade.new')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${trade && del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('trade.name')} class="span2"><input required autofocus ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('trade.icon')} class="span2" group>
+          <div class="icon-picker">${TRADE_ICONS.map((i) => html`<button type="button" class=${cx('icon-btn', f.icon === i && 'on')} onClick=${() => setF({ ...f, icon: i })} style=${f.icon === i ? `color:${f.color}` : ''}><${Icon} name=${i} size=${18} /></button>`)}</div>
+        <//>
+        <${Field} label=${t('trade.color')} class="span2" group>
+          <div class="color-picker">${TRADE_COLORS.map((c) => html`<button type="button" class=${cx('swatch', f.color === c && 'on')} style=${`background:${c}`} onClick=${() => setF({ ...f, color: c })} aria-label=${c}></button>`)}</div>
+        <//>
+        <${Field} label=${t('trade.status')}>
+          <select value=${f.status} onChange=${(e) => setF({ ...f, status: e.target.value })}>${TRADE_STATUS.map((s) => html`<option value=${s}>${t('tstatus.' + s)}</option>`)}</select>
+        <//>
+        <${Field} label=${t('trade.budget')}><input inputmode="decimal" ...${val(setF, f, 'budget')} /><//>
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+      </div>
+    <//>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Document metadata                                                   */
+/* ------------------------------------------------------------------ */
+
+export const editDocument = (id) =>
+  openModal((close) => html`<${DocForm} doc=${store.get('documents', id)} close=${close} />`);
+
+function DocForm({ doc, close }) {
+  const [f, setF] = useState({ ...doc });
+  const save = (e) => {
+    e.preventDefault();
+    close(store.update('documents', doc.id, { name: f.name.trim() || doc.name, tradeId: f.tradeId || null, companyId: f.companyId || null, notes: f.notes || '' }));
+  };
+  const del = async () => { close(); if (await confirmDialog(t('docs.confirmDelete', { name: doc.name }))) { store.remove('documents', doc.id); toast(t('common.deleted')); } };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${t('docs.edit')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('docs.name')} class="span2"><input required ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v })} /><//>
+        <${Field} label=${t('common.company')}><${CompanySelect} value=${f.companyId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="2" ...${val(setF, f, 'notes')}></textarea><//>
+      </div>
+    <//>
+  </form>`;
+}

@@ -1,0 +1,427 @@
+// Translations + date/money formatting.
+// Every key maps to [English, German]. Use {name} for placeholders and
+// "one|many" for plurals (picked by the {n} value).
+import { getPrefs, setPrefs } from './prefs.js';
+import { parseDate, daysFromToday } from './utils.js';
+import * as store from './store.js';
+
+const D = {
+  // navigation
+  'nav.home': ['Overview', 'Übersicht'],
+  'nav.explorer': ['Explorer', 'Explorer'],
+  'nav.trades': ['Trades', 'Gewerke'],
+  'nav.waiting': ['Waiting', 'Ausstehend'],
+  'nav.todos': ['Todos', 'Aufgaben'],
+  'nav.contacts': ['Contacts', 'Kontakte'],
+  'nav.docs': ['Documents', 'Dokumente'],
+  'nav.notes': ['Notes', 'Notizen'],
+  'nav.settings': ['Settings', 'Einstellungen'],
+  'nav.more': ['More', 'Mehr'],
+
+  // common
+  'common.back': ['Back', 'Zurück'],
+  'common.close': ['Close', 'Schließen'],
+  'common.confirm': ['Are you sure?', 'Bist du sicher?'],
+  'common.cancel': ['Cancel', 'Abbrechen'],
+  'common.delete': ['Delete', 'Löschen'],
+  'common.save': ['Save', 'Speichern'],
+  'common.edit': ['Edit', 'Bearbeiten'],
+  'common.add': ['Add', 'Hinzufügen'],
+  'common.none': ['— none —', '— keine —'],
+  'common.all': ['All', 'Alle'],
+  'common.search': ['Search…', 'Suchen…'],
+  'common.notes': ['Notes', 'Notizen'],
+  'common.date': ['Date', 'Datum'],
+  'common.time': ['Time', 'Uhrzeit'],
+  'common.trade': ['Trade', 'Gewerk'],
+  'common.company': ['Company', 'Firma'],
+  'common.contact': ['Contact', 'Kontakt'],
+  'common.note': ['Note', 'Notiz'],
+  'common.todo': ['Todo', 'Aufgabe'],
+  'common.status': ['Status', 'Status'],
+  'common.call': ['Call', 'Anrufen'],
+  'common.error': ['Something went wrong', 'Etwas ist schiefgelaufen'],
+  'common.deleted': ['Deleted', 'Gelöscht'],
+  'common.notFound': ['This item no longer exists.', 'Dieser Eintrag existiert nicht mehr.'],
+  'common.onePerLine': ['One per line', 'Eine pro Zeile'],
+  'common.showAll': ['Show all', 'Alle anzeigen'],
+  'rel.today': ['today', 'heute'],
+
+  // people
+  'people.me': ['Me', 'Ich'],
+  'people.partner': ['Partner', 'Partnerin'],
+  'people.both': ['Both', 'Beide'],
+
+  // company status pipeline
+  'cstatus.new': ['New', 'Neu'],
+  'cstatus.contacted': ['Contacted', 'Angefragt'],
+  'cstatus.visit': ['Site visit', 'Besichtigung'],
+  'cstatus.offer': ['Offer received', 'Angebot erhalten'],
+  'cstatus.hired': ['Hired', 'Beauftragt'],
+  'cstatus.declined': ['Declined', 'Abgesagt'],
+
+  // trade status
+  'tstatus.planning': ['Planning', 'Planung'],
+  'tstatus.quotes': ['Collecting offers', 'Angebote einholen'],
+  'tstatus.hired': ['Hired', 'Vergeben'],
+  'tstatus.progress': ['In progress', 'In Arbeit'],
+  'tstatus.done': ['Done', 'Erledigt'],
+
+  // default trades (names are editable afterwards)
+  'trade.d.bathroom': ['Bathroom / WC', 'Bad / WC'],
+  'trade.d.kitchen': ['Kitchen', 'Küche'],
+  'trade.d.walls': ['Walls & paint', 'Wände & Malerei'],
+  'trade.d.electrical': ['Electrical', 'Elektro'],
+  'trade.d.floors': ['Floors', 'Böden'],
+
+  // trade
+  'trade.new': ['New trade', 'Neues Gewerk'],
+  'trade.edit': ['Edit trade', 'Gewerk bearbeiten'],
+  'trade.name': ['Name', 'Name'],
+  'trade.icon': ['Icon', 'Symbol'],
+  'trade.color': ['Colour', 'Farbe'],
+  'trade.status': ['Status', 'Status'],
+  'trade.budget': ['Budget', 'Budget'],
+  'trade.committed': ['Committed', 'Beauftragt'],
+  'trade.companies': ['Companies', 'Firmen'],
+  'trade.offers': ['Offer comparison', 'Angebotsvergleich'],
+  'trade.noOffers': ['No offers yet. Log an offer on a company to compare it here.', 'Noch keine Angebote. Erfasse ein Angebot bei einer Firma, um es hier zu vergleichen.'],
+  'trade.noCompanies': ['No companies yet for this trade.', 'Noch keine Firmen für dieses Gewerk.'],
+  'trade.lowest': ['lowest', 'günstigstes'],
+  'trade.confirmDelete': ['Delete the trade "{name}"? Companies stay in your list.', 'Gewerk „{name}“ löschen? Die Firmen bleiben erhalten.'],
+
+  // company
+  'company.new': ['New company', 'Neue Firma'],
+  'company.add': ['Add company', 'Firma hinzufügen'],
+  'company.edit': ['Edit company', 'Firma bearbeiten'],
+  'company.name': ['Company name', 'Firmenname'],
+  'company.trades': ['Trades', 'Gewerke'],
+  'company.website': ['Website', 'Website'],
+  'company.openWebsite': ['Open website', 'Website öffnen'],
+  'company.status': ['Status', 'Status'],
+  'company.phones': ['Phone numbers', 'Telefonnummern'],
+  'company.emails': ['E-mail addresses', 'E-Mail-Adressen'],
+  'company.contactPerson': ['Contact person', 'Ansprechperson'],
+  'company.address': ['Address', 'Adresse'],
+  'company.noActivity': ['No activity yet', 'Noch keine Aktivität'],
+  'company.timeline': ['Activity', 'Verlauf'],
+  'company.emptyTimeline': ['Nothing logged yet. Start with the inquiry you sent.', 'Noch nichts erfasst. Beginne mit deiner Anfrage.'],
+  'company.addContact': ['Add phone, e-mail or website', 'Telefon, E-Mail oder Website ergänzen'],
+  'company.confirmDelete': ['Delete "{name}" and its whole activity log?', '„{name}“ samt Verlauf löschen?'],
+
+  // contact extraction
+  'extract.toggle': ['Find phone numbers & e-mails in text', 'Telefonnummern & E-Mails aus Text übernehmen'],
+  'extract.help': ['Open the company\'s contact or imprint page, select all (⌘A / Ctrl+A), copy and paste it here.', 'Kontakt- oder Impressumsseite der Firma öffnen, alles markieren (⌘A / Strg+A), kopieren und hier einfügen.'],
+  'extract.placeholder': ['Paste text from the website…', 'Text von der Website einfügen…'],
+  'extract.run': ['Find', 'Suchen'],
+  'extract.addAll': ['Add all', 'Alle übernehmen'],
+  'extract.none': ['Nothing found.', 'Nichts gefunden.'],
+
+  // log entries
+  'entry.inquiry': ['Inquiry sent', 'Anfrage gesendet'],
+  'entry.call': ['Phone call', 'Telefonat'],
+  'entry.email': ['E-mail', 'E-Mail'],
+  'entry.appointment': ['Appointment', 'Termin'],
+  'entry.offer': ['Offer received', 'Angebot erhalten'],
+  'entry.followup': ['Follow-up', 'Nachgefragt'],
+  'entry.order': ['Order placed', 'Beauftragt'],
+  'entry.rejection': ['Declined', 'Absage'],
+  'entry.note': ['Note', 'Notiz'],
+  'entry.new': ['New entry', 'Neuer Eintrag'],
+  'entry.edit': ['Edit entry', 'Eintrag bearbeiten'],
+  'entry.more': ['More', 'Mehr'],
+  'entry.title': ['Summary', 'Kurzbeschreibung'],
+  'entry.titlePh.inquiry': ['e.g. Asked for an offer for the bathroom', 'z. B. Angebot fürs Bad angefragt'],
+  'entry.titlePh.call': ['e.g. Will send dates for a site visit', 'z. B. Schickt Termine für Besichtigung'],
+  'entry.titlePh.email': ['e.g. Sent floor plan', 'z. B. Grundriss geschickt'],
+  'entry.titlePh.appointment': ['e.g. Site visit for measurements', 'z. B. Besichtigung zum Ausmessen'],
+  'entry.titlePh.offer': ['e.g. Offer no. 2024-118', 'z. B. Angebot Nr. 2024-118'],
+  'entry.titlePh.followup': ['e.g. Asked about the offer', 'z. B. Wegen Angebot nachgefragt'],
+  'entry.titlePh.order': ['e.g. Signed order', 'z. B. Auftrag unterschrieben'],
+  'entry.titlePh.rejection': ['e.g. No capacity until summer', 'z. B. Keine Kapazität bis Sommer'],
+  'entry.titlePh.note': ['Short note', 'Kurze Notiz'],
+  'entry.amount': ['Amount', 'Betrag'],
+  'entry.validUntil': ['Valid until', 'Gültig bis'],
+  'entry.waiting': ['Waiting for a reply', 'Warte auf Antwort'],
+  'entry.expectedBy': ['expected by', 'erwartet bis'],
+  'entry.closesOpen': ['This answers {n} open request(s) – close them', 'Beantwortet {n} offene Anfrage(n) – abschließen'],
+  'entry.attach': ['Attach files', 'Dateien anhängen'],
+  'entry.addToCalendar': ['Add to Google Calendar', 'In Google Kalender eintragen'],
+  'entry.downloadIcs': ['Download calendar file (.ics)', 'Kalenderdatei laden (.ics)'],
+  'entry.waitingSince': ['Open · logged {d}', 'Offen · erfasst {d}'],
+  'entry.noTimeHint': ['Tip: add a time to put it in your calendar.', 'Tipp: Uhrzeit ergänzen, um den Termin in den Kalender zu übernehmen.'],
+  'entry.confirmDelete': ['Delete this entry?', 'Diesen Eintrag löschen?'],
+
+  // waiting
+  'waiting.subtitle': ['{n} open · {o} overdue', '{n} offen · {o} überfällig'],
+  'waiting.overdue': ['Overdue', 'Überfällig'],
+  'waiting.overdueShort': ['overdue', 'überfällig'],
+  'waiting.since': ['sent {d}', 'gesendet {d}'],
+  'waiting.expected': ['expected {d}', 'erwartet {d}'],
+  'waiting.followUp': ['Follow up', 'Nachfassen'],
+  'waiting.followedUp': ['Follow-up logged – waiting again', 'Nachfassen erfasst – wartet erneut'],
+  'waiting.logReply': ['Log the reply', 'Antwort erfassen'],
+  'waiting.close': ['Done', 'Erledigt'],
+  'waiting.closed': ['Closed', 'Abgeschlossen'],
+  'waiting.closedOn': ['Closed on {d}', 'Abgeschlossen am {d}'],
+  'waiting.reopen': ['Reopen', 'Wieder öffnen'],
+  'waiting.none': ['Nothing open – you are not waiting for anyone.', 'Nichts offen – du wartest auf niemanden.'],
+  'waiting.noneFilter': ['Nothing open for this filter.', 'Nichts offen für diesen Filter.'],
+  'waiting.recentlyClosed': ['Recently closed', 'Zuletzt abgeschlossen'],
+
+  // todos
+  'todo.new': ['New todo', 'Neue Aufgabe'],
+  'todo.edit': ['Edit todo', 'Aufgabe bearbeiten'],
+  'todo.title': ['What needs to be done?', 'Was ist zu tun?'],
+  'todo.assignee': ['Who', 'Wer'],
+  'todo.due': ['Due', 'Fällig'],
+  'todo.done': ['Done', 'Erledigt'],
+  'todo.toggle': ['Mark as done', 'Als erledigt markieren'],
+  'todo.quickPh': ['Add a todo…', 'Aufgabe hinzufügen…'],
+  'todo.subtitle': ['{n} open', '{n} offen'],
+  'todo.fOpen': ['Open', 'Offen'],
+  'todo.fDone': ['Done', 'Erledigt'],
+  'todo.none': ['No open todos.', 'Keine offenen Aufgaben.'],
+  'todo.g.overdue': ['Overdue', 'Überfällig'],
+  'todo.g.today': ['Today', 'Heute'],
+  'todo.g.week': ['Next 7 days', 'Nächste 7 Tage'],
+  'todo.g.later': ['Later', 'Später'],
+  'todo.g.someday': ['No date', 'Ohne Datum'],
+  'todo.g.done': ['Done', 'Erledigt'],
+  'todo.confirmDelete': ['Delete this todo?', 'Diese Aufgabe löschen?'],
+
+  // contacts
+  'contact.new': ['New contact', 'Neuer Kontakt'],
+  'contact.edit': ['Edit contact', 'Kontakt bearbeiten'],
+  'contact.name': ['Name', 'Name'],
+  'contact.role': ['Role', 'Rolle'],
+  'contact.rolePh': ['e.g. Property management', 'z. B. Hausverwaltung'],
+  'contact.org': ['Organisation', 'Organisation'],
+  'contact.phone': ['Phone', 'Telefon'],
+  'contact.email': ['E-mail', 'E-Mail'],
+  'contact.subtitle': ['{p} people · {c} companies', '{p} Personen · {c} Firmen'],
+  'contact.people': ['People', 'Personen'],
+  'contact.companies': ['Companies', 'Firmen'],
+  'contact.empty': ['No contacts yet.', 'Noch keine Kontakte.'],
+  'contact.confirmDelete': ['Delete the contact "{name}"?', 'Kontakt „{name}“ löschen?'],
+
+  // documents
+  'docs.upload': ['Upload', 'Hochladen'],
+  'docs.uploaded': ['1 file added|{n} files added', '1 Datei hinzugefügt|{n} Dateien hinzugefügt'],
+  'docs.none': ['No documents.', 'Keine Dokumente.'],
+  'docs.empty': ['Upload documents you need regularly: floor plan, contract, offers, measurements…', 'Lade Dokumente hoch, die du regelmäßig brauchst: Grundriss, Kaufvertrag, Angebote, Maße…'],
+  'docs.open': ['Open', 'Öffnen'],
+  'docs.download': ['Download', 'Herunterladen'],
+  'docs.edit': ['Edit document', 'Dokument bearbeiten'],
+  'docs.name': ['File name', 'Dateiname'],
+  'docs.missing': ['The file is not available yet (it is uploaded by the device that added it).', 'Die Datei ist noch nicht verfügbar (sie wird vom Gerät hochgeladen, auf dem sie hinzugefügt wurde).'],
+  'docs.subtitle': ['1 document|{n} documents', '1 Dokument|{n} Dokumente'],
+  'docs.general': ['General', 'Allgemein'],
+  'docs.localHint': ['Files are stored on this device only. Set up Google Drive sync in Settings to have them everywhere.', 'Dateien liegen nur auf diesem Gerät. Mit dem Google-Drive-Sync (Einstellungen) sind sie überall verfügbar.'],
+  'docs.syncHint': ['Files are stored in the "Project HMW / Documents" folder in Google Drive and downloaded when you open them.', 'Dateien liegen im Ordner „Project HMW / Documents“ in Google Drive und werden beim Öffnen geladen.'],
+  'docs.drop': ['Drop files to upload', 'Dateien zum Hochladen ablegen'],
+  'docs.confirmDelete': ['Delete "{name}"?', '„{name}“ löschen?'],
+
+  // notes
+  'notes.new': ['New note', 'Neue Notiz'],
+  'notes.untitled': ['Untitled note', 'Notiz ohne Titel'],
+  'notes.empty': ['No notes yet', 'Noch keine Notizen'],
+  'notes.none': ['No notes yet.', 'Noch keine Notizen.'],
+  'notes.saved': ['Saved {d}', 'Gespeichert {d}'],
+  'notes.pin': ['Pin', 'Anheften'],
+  'notes.titlePh': ['Title', 'Titel'],
+  'notes.bodyPh': ['Write something…', 'Schreib etwas…'],
+  'notes.noTrade': ['No trade', 'Kein Gewerk'],
+  'notes.confirmDelete': ['Delete this note?', 'Diese Notiz löschen?'],
+
+  // share
+  'share.title': ['Share', 'Teilen'],
+  'share.toPartner': ['E-mail to {name}', 'Per E-Mail an {name}'],
+  'share.system': ['Share via…', 'Teilen über…'],
+  'share.email': ['Write an e-mail…', 'E-Mail schreiben…'],
+  'share.copy': ['Copy text', 'Text kopieren'],
+  'share.copied': ['Copied', 'Kopiert'],
+  'share.setPartner': ['Tip: add your partner\'s e-mail address to send with one tap:', 'Tipp: E-Mail-Adresse der Partnerin hinterlegen, um mit einem Tipp zu senden:'],
+
+  // explorer & status bar
+  'explorer.collapse': ['Collapse all', 'Alle einklappen'],
+  'explorer.unassigned': ['Without trade', 'Ohne Gewerk'],
+  'explorer.hide': ['Hide side bar', 'Seitenleiste ausblenden'],
+  'status.local': ['This device', 'Dieses Gerät'],
+  'status.saved': ['Saved', 'Gespeichert'],
+  'status.saving': ['Saving…', 'Speichert…'],
+  'status.error': ['Not saved!', 'Nicht gespeichert!'],
+
+  // updates
+  'update.short': ['Update available', 'Update verfügbar'],
+  'update.title': ['New version {v} available', 'Neue Version {v} verfügbar'],
+  'update.later': ['Later', 'Später'],
+  'update.reload': ['Update now', 'Jetzt aktualisieren'],
+
+  // command palette
+  'palette.title': ['Search & commands', 'Suche & Befehle'],
+  'palette.placeholder': ['Search companies, contacts, notes… or type a command', 'Firmen, Kontakte, Notizen suchen… oder Befehl eingeben'],
+  'palette.command': ['Command', 'Befehl'],
+  'palette.view': ['View', 'Ansicht'],
+  'palette.toggleTheme': ['Toggle dark / light', 'Dunkel / hell umschalten'],
+  'palette.switchLang': ['Deutsch / English', 'English / Deutsch'],
+  'palette.noResults': ['No results', 'Keine Treffer'],
+
+  // overview
+  'home.trades': ['Trades', 'Gewerke'],
+  'home.statWaiting': ['Waiting for reply', 'Warte auf Antwort'],
+  'home.statTodos': ['Open todos', 'Offene Aufgaben'],
+  'home.statOffers': ['Offers received', 'Angebote erhalten'],
+  'home.statHired': ['Trades awarded', 'Gewerke vergeben'],
+  'home.statBudget': ['Committed', 'Beauftragt'],
+  'home.ofBudget': ['of {b} budget', 'von {b} Budget'],
+  'home.budgetUsed': ['{p} % of budget committed', '{p} % des Budgets beauftragt'],
+  'home.overdueN': ['{n} overdue', '{n} überfällig'],
+  'home.noneOverdue': ['none overdue', 'nichts überfällig'],
+  'home.dueN': ['{n} due', '{n} fällig'],
+  'home.nCompanies': ['1 company|{n} companies', '1 Firma|{n} Firmen'],
+  'home.nOffers': ['1 offer|{n} offers', '1 Angebot|{n} Angebote'],
+  'home.nWaiting': ['{n} open', '{n} offen'],
+  'home.lowest': ['Lowest offer', 'Günstigstes Angebot'],
+  'home.appointments': ['Upcoming appointments', 'Nächste Termine'],
+  'home.noAppointments': ['No appointments planned.', 'Keine Termine geplant.'],
+
+  // settings
+  'settings.appearance': ['Appearance', 'Darstellung'],
+  'settings.language': ['Language', 'Sprache'],
+  'settings.theme': ['Theme', 'Design'],
+  'settings.themeSystem': ['System', 'System'],
+  'settings.themeDark': ['Dark', 'Dunkel'],
+  'settings.themeLight': ['Light', 'Hell'],
+  'settings.deviceHint': ['Language and theme are saved per device.', 'Sprache und Design werden pro Gerät gespeichert.'],
+  'settings.people': ['People', 'Personen'],
+  'settings.myName': ['My name', 'Mein Name'],
+  'settings.myEmail': ['My e-mail', 'Meine E-Mail'],
+  'settings.partnerName': ['Partner\'s name', 'Name Partnerin'],
+  'settings.partnerEmail': ['Partner\'s e-mail', 'E-Mail Partnerin'],
+  'settings.peopleHint': ['Used to assign todos and to share things by e-mail.', 'Wird für Aufgaben-Zuweisung und zum Teilen per E-Mail verwendet.'],
+  'settings.project': ['Project', 'Projekt'],
+  'settings.projectName': ['Project name', 'Projektname'],
+  'settings.address': ['Address of the apartment', 'Adresse der Wohnung'],
+  'settings.currency': ['Currency', 'Währung'],
+  'settings.sync': ['Google Drive sync', 'Google-Drive-Sync'],
+
+  // sync
+  'sync.introTitle': ['Share everything between Mac, phone and your partner', 'Alles teilen zwischen Mac, Handy und Partnerin'],
+  'sync.intro': ['A small script in your Google account stores all data and documents in a "Project HMW" folder in your Google Drive. Set it up once (about 5 minutes):', 'Ein kleines Skript in deinem Google-Konto speichert alle Daten und Dokumente in einem Ordner „Project HMW“ in deinem Google Drive. Einmalig einrichten (ca. 5 Minuten):'],
+  'sync.step1': ['Open script.google.com → "New project" and replace the code with the sync script:', 'script.google.com öffnen → „Neues Projekt“ und den Code durch das Sync-Skript ersetzen:'],
+  'sync.copyScript': ['Copy script', 'Skript kopieren'],
+  'sync.scriptCopied': ['Script copied – paste it in the editor', 'Skript kopiert – im Editor einfügen'],
+  'sync.step2': ['Save, choose the function "setup" at the top and click ▶ Run. Allow access (Advanced → Go to project). The log shows your sync key.', 'Speichern, oben die Funktion „setup“ wählen und ▶ Ausführen. Zugriff erlauben (Erweitert → Zu Projekt wechseln). Im Protokoll steht dein Sync-Schlüssel.'],
+  'sync.step3': ['Deploy → New deployment → type "Web app" → Execute as: Me · Who has access: Anyone → Deploy. Copy the web app URL.', 'Bereitstellen → Neue Bereitstellung → Typ „Web-App“ → Ausführen als: Ich · Zugriff: Jeder → Bereitstellen. Web-App-URL kopieren.'],
+  'sync.step4': ['Paste URL and key here and connect.', 'URL und Schlüssel hier einfügen und verbinden.'],
+  'sync.url': ['Web app URL', 'Web-App-URL'],
+  'sync.key': ['Sync key', 'Sync-Schlüssel'],
+  'sync.connect': ['Connect', 'Verbinden'],
+  'sync.connecting': ['Connecting…', 'Verbinde…'],
+  'sync.connected': ['Connected – data is synced', 'Verbunden – Daten werden synchronisiert'],
+  'sync.connectedTitle': ['Connected to Google Drive', 'Mit Google Drive verbunden'],
+  'sync.alreadyConnected': ['This device is already connected.', 'Dieses Gerät ist bereits verbunden.'],
+  'sync.notConnected': ['Not synced – set up Google Drive sync', 'Nicht synchronisiert – Google-Drive-Sync einrichten'],
+  'sync.notConnectedHint': ['Data is only on this device. Click to set up Google Drive sync.', 'Daten liegen nur auf diesem Gerät. Klicken, um Google-Drive-Sync einzurichten.'],
+  'sync.clickToSync': ['Click to sync now', 'Klicken, um jetzt zu synchronisieren'],
+  'sync.syncing': ['Syncing…', 'Synchronisiere…'],
+  'sync.syncedAt': ['Synced {t}', 'Synchronisiert {t}'],
+  'sync.offline': ['Offline – will sync later', 'Offline – synchronisiert später'],
+  'sync.error': ['Sync error', 'Sync-Fehler'],
+  'sync.lastSync': ['Last sync: {d}, {t}', 'Letzte Synchronisation: {d}, {t}'],
+  'sync.syncNow': ['Sync now', 'Jetzt synchronisieren'],
+  'sync.openFolder': ['Open Drive folder', 'Drive-Ordner öffnen'],
+  'sync.inviteTitle': ['Connect {name}\'s phone', 'Handy von {name} verbinden'],
+  'sync.inviteText': ['Send the connect link. On the phone: open it in Chrome, confirm "Connect", then ⋮ → "Add to home screen" → Install. Use the same link for your own phone.', 'Verbindungslink schicken. Am Handy: in Chrome öffnen, „Verbinden“ bestätigen, dann ⋮ → „Zum Startbildschirm hinzufügen“ → Installieren. Derselbe Link funktioniert auch für dein eigenes Handy.'],
+  'sync.inviteMail': ['Send link by e-mail', 'Link per E-Mail senden'],
+  'sync.copyLink': ['Copy link', 'Link kopieren'],
+  'sync.inviteSubject': ['Project HMW – our renovation app', 'Project HMW – unsere Renovierungs-App'],
+  'sync.inviteBody': ['Hi {name},\n\nthis link connects the Project HMW app to our shared data:\n\n{link}\n\n1. Open the link on your phone in Chrome.\n2. Confirm "Connect".\n3. Chrome menu ⋮ → "Add to home screen" → Install.\n\nPlease don\'t forward this link – it works like a password.', 'Hallo {name},\n\ndieser Link verbindet die App Project HMW mit unseren gemeinsamen Daten:\n\n{link}\n\n1. Link am Handy in Chrome öffnen.\n2. „Verbinden“ bestätigen.\n3. Chrome-Menü ⋮ → „Zum Startbildschirm hinzufügen“ → Installieren.\n\nBitte nicht weiterleiten – der Link funktioniert wie ein Passwort.'],
+  'sync.inviteConfirm': ['Connect this device to the shared Project HMW data in Google Drive?', 'Dieses Gerät mit den gemeinsamen Project-HMW-Daten in Google Drive verbinden?'],
+  'sync.keyHint': ['The sync key and the connect link work like a password – only share them with your partner. If one ever leaks: run "resetKey" in the script and reconnect the devices.', 'Sync-Schlüssel und Verbindungslink wirken wie ein Passwort – nur mit der Partnerin teilen. Falls einer je in falsche Hände gerät: im Skript „resetKey“ ausführen und die Geräte neu verbinden.'],
+  'sync.disconnect': ['Disconnect this device', 'Dieses Gerät trennen'],
+  'sync.disconnectConfirm': ['Stop syncing on this device? The data on this device stays.', 'Synchronisation auf diesem Gerät beenden? Die Daten auf dem Gerät bleiben erhalten.'],
+  'sync.errUrl': ['That doesn\'t look like a web app URL (https://script.google.com/macros/s/…/exec).', 'Das ist keine Web-App-URL (https://script.google.com/macros/s/…/exec).'],
+  'sync.errKey': ['The sync key is wrong.', 'Der Sync-Schlüssel ist falsch.'],
+  'sync.errDeploy': ['The script did not answer correctly. Check the deployment: Execute as "Me", access "Anyone".', 'Das Skript antwortet nicht richtig. Bereitstellung prüfen: Ausführen als „Ich“, Zugriff „Jeder“.'],
+  'sync.errNetwork': ['No connection to Google. Are you online?', 'Keine Verbindung zu Google. Bist du online?'],
+  'sync.errOther': ['Sync failed: {m}', 'Synchronisation fehlgeschlagen: {m}'],
+  'settings.data': ['Data & backup', 'Daten & Sicherung'],
+  'settings.export': ['Export backup', 'Sicherung exportieren'],
+  'settings.exported': ['Backup downloaded', 'Sicherung heruntergeladen'],
+  'settings.import': ['Import / merge', 'Importieren / zusammenführen'],
+  'settings.imported': ['Imported – 1 new item|Imported – {n} new items', 'Importiert – 1 neuer Eintrag|Importiert – {n} neue Einträge'],
+  'settings.importError': ['This is not a Project HMW backup file.', 'Das ist keine Project-HMW-Sicherung.'],
+  'settings.reset': ['Delete all data', 'Alle Daten löschen'],
+  'settings.resetConfirm': ['Delete ALL data on this device? Export a backup first!', 'ALLE Daten auf diesem Gerät löschen? Vorher eine Sicherung exportieren!'],
+  'settings.dataHint': ['Import merges a backup with the data here (newer changes win), so you can move data between devices.', 'Import führt eine Sicherung mit den Daten hier zusammen (neuere Änderungen gewinnen) – so lassen sich Daten zwischen Geräten übertragen.'],
+  'settings.storage': ['Storage used on this device: {used} of {quota}', 'Speicher auf diesem Gerät: {used} von {quota}'],
+  'settings.about': ['About', 'Über'],
+  'settings.shortcuts': ['Shortcuts: ⌘K / Ctrl+K search & commands · ⌘B / Ctrl+B side bar · Esc close', 'Tastenkürzel: ⌘K / Strg+K Suche & Befehle · ⌘B / Strg+B Seitenleiste · Esc schließen'],
+
+  // errors
+  'error.title': ['This view crashed.', 'Diese Ansicht ist abgestürzt.'],
+  'error.home': ['Back to overview', 'Zur Übersicht'],
+};
+
+export const lang = () => (getPrefs().lang === 'de' ? 'de' : 'en');
+/** Switch language. Default trades that still carry their default name are renamed too. */
+export function setLang(l) {
+  const from = lang();
+  if (l === from) return;
+  const fi = from === 'de' ? 1 : 0, ti = l === 'de' ? 1 : 0;
+  for (const tr of store.list('trades')) {
+    const e = tr.key && D['trade.d.' + tr.key];
+    if (e && tr.name === e[fi]) store.update('trades', tr.id, { name: e[ti] });
+  }
+  setPrefs({ lang: l });
+}
+export const hasKey = (key) => key in D;
+export const allKeys = () => Object.keys(D);
+const locale = () => (lang() === 'de' ? 'de-AT' : 'en-GB');
+
+export function t(key, vars) {
+  const e = D[key];
+  let s = e ? e[lang() === 'de' ? 1 : 0] : key;
+  if (s.includes('|') && vars && vars.n != null) s = s.split('|')[Number(vars.n) === 1 ? 0 : 1];
+  if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+  return s;
+}
+
+export function fmtDate(s, opts) {
+  const d = parseDate(s);
+  if (!d) return '';
+  return new Intl.DateTimeFormat(locale(), opts || { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
+
+/** Clock time of an ISO timestamp, e.g. "14:05". */
+export function fmtClock(iso) {
+  const d = parseDate(iso);
+  return d ? new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(d) : '';
+}
+
+export const fmtTime = (hhmm) => (hhmm ? hhmm + (lang() === 'de' ? ' Uhr' : '') : '');
+
+/** "today", "tomorrow", "in 3 days", "5 days ago"; plain date beyond a month. */
+export function relDays(s) {
+  const n = daysFromToday(s);
+  if (n == null) return '';
+  if (Math.abs(n) > 30) return fmtDate(s);
+  return new Intl.RelativeTimeFormat(lang(), { numeric: 'auto' }).format(n, 'day');
+}
+
+export function fmtMoney(n, compact = false) {
+  if (n == null || n === '') return '';
+  const currency = store.getState().settings.currency || 'EUR';
+  const opts = { style: 'currency', currency, maximumFractionDigits: Number(n) % 1 ? 2 : 0 };
+  if (compact && Math.abs(n) >= 100000) Object.assign(opts, { notation: 'compact', maximumFractionDigits: 1 });
+  return new Intl.NumberFormat(locale(), opts).format(n);
+}
+
+export function personName(who) {
+  const s = store.getState().settings;
+  if (who === 'partner') return s.partnerName || t('people.partner');
+  if (who === 'both') return t('people.both');
+  return s.myName || t('people.me');
+}

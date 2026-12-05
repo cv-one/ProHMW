@@ -1,0 +1,188 @@
+// Unit tests for the non-UI logic. Run with:  ./scripts/test.sh
+// (uses macOS' built-in JavaScriptCore, or Node.js if installed).
+
+// ---- minimal browser stubs so the modules load headless ----
+const mem = {};
+// (Only define what's missing: newer Node versions have read-only `navigator`.)
+if (!globalThis.localStorage) globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+if (!globalThis.navigator) globalThis.navigator = { language: 'en-GB' };
+const log = globalThis.console?.log ? (...a) => console.log(...a) : (...a) => print(...a);
+
+const store = await import('../js/store.js');
+const utils = await import('../js/utils.js');
+const model = await import('../js/model.js');
+const i18n = await import('../js/i18n.js');
+store.disablePersistence();
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; }
+  catch (e) { failed++; log('✗ ' + name + '\n    ' + (e && e.message || e)); }
+}
+function eq(a, b, msg = '') {
+  const A = JSON.stringify(a), B = JSON.stringify(b);
+  if (A !== B) throw new Error(`${msg} expected ${B} but got ${A}`);
+}
+const ok = (v, msg = 'expected truthy') => { if (!v) throw new Error(msg); };
+
+/* ---------------- utils ---------------- */
+
+test('extractContacts finds Austrian/German phone formats and e-mails', () => {
+  const text = `Malerei Huber GmbH · Hauptstraße 12, 1010 Wien
+    Tel.: +43 1 234 56 78  |  Mobil: 0664 / 123 45 67
+    Fax: (01) 234-5679
+    E-Mail: office@huber-malerei.at, info [at] huber [dot] at
+    Öffnungszeiten 08:00 - 17:00, UID: ATU12345678, IBAN AT12 3456 7890 1234 5678
+    Stand: 01.02.2024  FN 123456a`;
+  const r = utils.extractContacts(text);
+  eq(r.phones, ['+43 1 234 56 78', '0664 / 123 45 67', '(01) 234-5679'], 'phones');
+  eq(r.emails.sort(), ['info@huber.at', 'office@huber-malerei.at'], 'emails');
+});
+
+test('extractContacts reads tel:/mailto: links from HTML source', () => {
+  const r = utils.extractContacts('<a href="tel:+4312345678">Call</a> <a href="mailto:Office@Firma.AT?subject=x">mail</a> <a href="tel:0043 1 2345678">x</a>');
+  eq(r.phones, ['+4312345678'], 'phones (0043… is the same number as +43…)');
+  eq(r.emails, ['office@firma.at']);
+});
+
+test('parseAmount understands German and English number formats', () => {
+  eq(utils.parseAmount('8.450,50'), 8450.5);
+  eq(utils.parseAmount('8,450.50'), 8450.5);
+  eq(utils.parseAmount('€ 12 300'), 12300);
+  eq(utils.parseAmount('12.300'), 12300);
+  eq(utils.parseAmount('99,9'), 99.9);
+  eq(utils.parseAmount('1,250'), 1250);
+  eq(utils.parseAmount(''), null);
+  eq(utils.parseAmount('abc'), null);
+});
+
+test('dates: parseDate is local, addDays and daysFromToday', () => {
+  const d = utils.parseDate('2026-03-01');
+  eq([d.getFullYear(), d.getMonth(), d.getDate()], [2026, 2, 1]);
+  eq(utils.addDays('2026-02-27', 3), '2026-03-02');
+  eq(utils.daysFromToday(utils.todayStr()), 0);
+  eq(utils.daysFromToday(utils.addDays(utils.todayStr(), -4)), -4);
+});
+
+test('makeIcs builds a valid all-day and timed event', () => {
+  const allDay = utils.makeIcs({ uid: 'x', title: 'Site visit; bath', date: '2026-12-10' });
+  ok(allDay.includes('DTSTART;VALUE=DATE:20261210'), 'all-day start');
+  ok(allDay.includes('DTEND;VALUE=DATE:20261211'), 'all-day end');
+  ok(allDay.includes('SUMMARY:Site visit\\; bath'), 'escaping');
+  const timed = utils.makeIcs({ uid: 'y', title: 'T', date: '2026-12-10', time: '14:30' });
+  ok(/DTSTART:20261210T\d{6}Z/.test(timed), 'timed start in UTC');
+  ok(timed.endsWith('END:VCALENDAR\r\n'), 'CRLF line endings');
+});
+
+test('normalizeUrl / hostOf / mailtoHref', () => {
+  eq(utils.normalizeUrl('www.firma.at'), 'https://www.firma.at');
+  eq(utils.normalizeUrl('http://x.at'), 'http://x.at');
+  eq(utils.hostOf('https://www.firma.at/kontakt'), 'firma.at');
+  eq(utils.mailtoHref('a@b.at', 'Hi there', 'Line 1\nLine 2'), 'mailto:a@b.at?subject=Hi%20there&body=Line%201%0ALine%202');
+});
+
+test('matches is accent- and case-insensitive', () => {
+  ok(utils.matches('kuche', 'Küche'));
+  ok(utils.matches('bad wc', 'Bad / WC'));
+  ok(!utils.matches('elektro', 'Böden'));
+});
+
+/* ---------------- model ---------------- */
+
+test('company status only moves forward, except hired/declined', () => {
+  eq(model.nextCompanyStatus('new', 'inquiry'), 'contacted');
+  eq(model.nextCompanyStatus('offer', 'call'), 'offer');
+  eq(model.nextCompanyStatus('contacted', 'offer'), 'offer');
+  eq(model.nextCompanyStatus('offer', 'order'), 'hired');
+  eq(model.nextCompanyStatus('hired', 'note'), 'hired');
+  eq(model.nextCompanyStatus('visit', 'rejection'), 'declined');
+});
+
+/* ---------------- store ---------------- */
+
+test('CRUD, waiting list, follow-up and closing', () => {
+  const tr = store.create('trades', { name: 'Bad', order: 0 });
+  const c = store.create('companies', { name: 'Huber', tradeIds: [tr.id], status: 'new' });
+  const inquiry = store.addEntry(c.id, { type: 'inquiry', waiting: true, expectedBy: utils.addDays(utils.todayStr(), -1) });
+  eq(store.get('companies', c.id).status, 'contacted', 'status after inquiry');
+  eq(store.openWaiting().map((e) => e.id), [inquiry.id], 'open waiting');
+  ok(store.isOverdue(inquiry), 'overdue');
+
+  const fu = store.followUp(inquiry.id);
+  ok(store.get('entries', inquiry.id).closedAt, 'original closed');
+  eq(store.openWaiting().map((e) => e.id), [fu.id], 'follow-up waiting');
+  ok(!store.isOverdue(fu), 'follow-up not overdue');
+
+  store.addEntry(c.id, { type: 'offer', amount: 9000 }, { closeOpen: true });
+  eq(store.openWaiting().length, 0, 'offer closed waiting items');
+  eq(store.get('companies', c.id).status, 'offer');
+  eq(store.offersOfTrade(tr.id).map((e) => e.amount), [9000], 'offer comparison');
+});
+
+test('deleting a company removes its log entries', () => {
+  const c = store.create('companies', { name: 'Temp', tradeIds: [] });
+  store.addEntry(c.id, { type: 'call' });
+  eq(store.entriesOfCompany(c.id).length, 1);
+  store.remove('companies', c.id);
+  eq(store.get('companies', c.id), null);
+  eq(store.list('entries').filter((e) => e.companyId === c.id).length, 0, 'entries gone');
+});
+
+test('mergeStates: newest change wins per item, deletions propagate', () => {
+  const a = store.emptyState(), b = store.emptyState();
+  a.todos.x = { id: 'x', title: 'old', updatedAt: '2026-01-01T00:00:00Z' };
+  b.todos.x = { id: 'x', title: 'new', updatedAt: '2026-01-02T00:00:00Z' };
+  a.todos.y = { id: 'y', title: 'only in A', updatedAt: '2026-01-01T00:00:00Z' };
+  b.todos.y = { id: 'y', deleted: true, updatedAt: '2026-01-03T00:00:00Z' };
+  b.notes.z = { id: 'z', title: 'only in B', updatedAt: '2026-01-01T00:00:00Z' };
+  b.settings = { ...b.settings, partnerName: 'Anna', updatedAt: '2026-01-05T00:00:00Z' };
+  const m = store.mergeStates(a, b);
+  eq(m.todos.x.title, 'new');
+  eq(m.todos.y.deleted, true);
+  eq(m.notes.z.title, 'only in B');
+  eq(m.settings.partnerName, 'Anna');
+  eq(store.mergeStates(b, a).todos.x.title, 'new', 'merge is symmetric');
+});
+
+test('export → import round-trip adds nothing twice', () => {
+  const json = store.exportData();
+  eq(store.importData(json), 0, 'no new items when importing own export');
+  let threw = false;
+  try { store.importData('{"foo":1}'); } catch { threw = true; }
+  ok(threw, 'rejects foreign files');
+});
+
+/* ---------------- i18n ---------------- */
+
+test('every t() key used in the code exists in both languages', () => {
+  const used = globalThis.__usedKeys || [];
+  ok(used.length > 100 || !globalThis.__usedKeys, 'key list looks incomplete: ' + used.length);
+  // Keys built at runtime ('entry.' + type etc.):
+  const dynamic = [
+    ...model.ENTRY_TYPES.flatMap((x) => ['entry.' + x.id, 'entry.titlePh.' + x.id]),
+    ...model.COMPANY_STATUS.map((x) => 'cstatus.' + x),
+    ...model.TRADE_STATUS.map((x) => 'tstatus.' + x),
+    ...model.DEFAULT_TRADES.map((x) => 'trade.d.' + x.key),
+    ...['saved', 'saving', 'error'].map((x) => 'status.' + x),
+    ...['overdue', 'today', 'week', 'later', 'someday', 'done'].map((x) => 'todo.g.' + x),
+    ...['home', 'explorer', 'waiting', 'todos', 'contacts', 'docs', 'notes', 'settings', 'more'].map((x) => 'nav.' + x),
+  ];
+  const missing = [...used, ...dynamic].filter((k) => !i18n.hasKey(k));
+  eq(missing, [], 'missing translation keys');
+});
+
+test('no unused translation keys (keeps the dictionary tidy)', () => {
+  if (!globalThis.__usedKeys) return;
+  const used = new Set(globalThis.__usedKeys);
+  const dynamicPrefixes = ['entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
+  const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
+  eq(unused, [], 'unused keys');
+});
+
+test('plural and placeholders', () => {
+  eq(i18n.t('home.nCompanies', { n: 1 }), '1 company');
+  eq(i18n.t('home.nCompanies', { n: 3 }), '3 companies');
+});
+
+log(`\n${passed} passed, ${failed} failed`);
+if (failed) { if (globalThis.process) process.exit(1); else throw new Error(failed + ' test(s) failed'); }
