@@ -8,7 +8,7 @@
 // import does today and what Google Drive sync will do in phase 2.
 
 import { emitter } from './emitter.js';
-import { uid, nowIso, debounce, todayStr, addDays, byKey, daysFromToday, fold, docKind, readFileDate } from './utils.js';
+import { uid, nowIso, debounce, todayStr, addDays, byKey, daysFromToday, fold, docKind } from './utils.js';
 import { kvGet, kvSet, fileSet, fileDel, fileClear } from './db.js';
 import { nextCompanyStatus, entryType } from './model.js';
 
@@ -294,11 +294,11 @@ export function followUp(id, title) {
 }
 
 /** Store an uploaded file locally and create its document record. */
+/** Adds an uploaded file. Its document date starts as today (the day it was added) and can be changed later. */
 export async function addDocument(file, links = {}) {
-  const found = await readFileDate(file);
   const doc = create('documents', {
     name: file.name || 'file', mime: file.type || '', size: file.size || 0,
-    date: found?.date || todayStr(), dateSource: found?.source || 'upload',
+    date: todayStr(), dateSource: 'upload',
     tradeId: links.tradeId || null, companyId: links.companyId || null, entryId: links.entryId || null,
     contactId: links.contactId || null, tags: normalizeTags(links.tags, tagNames('documents')), notes: '',
   });

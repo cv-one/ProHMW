@@ -310,6 +310,7 @@ const D = {
   'gcat.neighbours': ['Neighbours', 'Nachbarn'],
   'gcat.other': ['Other', 'Sonstiges'],
   'docs.date': ['Document date', 'Dokumentdatum'],
+  'docs.dateHint': ['Starts as the day you added it. Change it to the date written in the document.', 'Anfangs der Tag des Hochladens. Ändere es auf das Datum, das im Dokument steht.'],
   'docs.uploadedOn': ['Uploaded {d}', 'Hochgeladen am {d}'],
   'docs.readDate': ['Read the date from the file (PDF metadata, photo date)', 'Datum aus der Datei lesen (PDF-Metadaten, Aufnahmedatum)'],
   'docs.readDateShort': ['From file', 'Aus Datei'],

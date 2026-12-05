@@ -9,13 +9,13 @@ self.HMW_RELEASES = [
     en: [
       'Companies: several contact people, each with role, phone and e-mail',
       'Log entries: note who you spoke with; new entries suggest the person from the last contact',
-      'Documents get a date: read from the file on upload (PDF creation date, photo date), editable, or read again with "From file"',
+      'Documents get a date: the day you add them, changeable to the date in the document ("From file" reads PDF/photo metadata if you like)',
       'Documents: filter by period and by "belongs to" (companies, General, internal), sort by date or name, group by month',
     ],
     de: [
       'Firmen: mehrere Ansprechpersonen, jeweils mit Funktion, Telefon und E-Mail',
       'Verlauf: festhalten, mit wem gesprochen wurde; neue Einträge schlagen die Person vom letzten Kontakt vor',
-      'Dokumente haben ein Datum: beim Hochladen aus der Datei gelesen (PDF-Erstellungsdatum, Aufnahmedatum), änderbar oder per „Aus Datei“ neu gelesen',
+      'Dokumente haben ein Datum: anfangs der Tag des Hochladens, änderbar auf das Datum im Dokument („Aus Datei“ liest bei Bedarf PDF- bzw. Foto-Metadaten)',
       'Dokumente: nach Zeitraum und Zuordnung (Firmen, Allgemein, intern) filtern, nach Datum oder Name sortieren, nach Monat gruppieren',
     ],
   },

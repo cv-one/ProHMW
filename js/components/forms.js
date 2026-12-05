@@ -437,7 +437,7 @@ function DocForm({ doc, close }) {
     <${Dialog} title=${t('docs.edit')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${del} />`}>
       <div class="form-grid">
         <${Field} label=${t('docs.name')} class="span2"><input required ...${val(setF, f, 'name')} /><//>
-        <${Field} label=${t('docs.date')} group hint=${t('docs.uploadedOn', { d: fmtDate(doc.createdAt) })}>
+        <${Field} label=${t('docs.date')} group hint=${t('docs.dateHint') + ' ' + t('docs.uploadedOn', { d: fmtDate(doc.createdAt) }) + '.'}>
           <div class="input-with-btn">
             <input type="date" value=${f.date} onInput=${(e) => setF({ ...f, date: e.target.value, dateSource: 'manual' })} aria-label=${t('docs.date')} />
             <${Btn} small kind="ghost" icon="sparkle" title=${t('docs.readDate')} label=${t('docs.readDateShort')} disabled=${reading} onClick=${readDate} />
