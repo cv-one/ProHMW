@@ -17,6 +17,7 @@ import { TradeView } from './views/trade.js';
 import { CompanyView } from './views/company.js';
 import { WaitingView } from './views/waiting.js';
 import { TodosView } from './views/todos.js';
+import { CalendarView } from './views/calendar.js';
 import { ContactsView } from './views/contacts.js';
 import { DocsView } from './views/docs.js';
 import { GeneralView } from './views/general.js';
@@ -31,6 +32,7 @@ function View({ route }) {
     case 'company': return html`<${CompanyView} id=${route.id} />`;
     case 'waiting': return html`<${WaitingView} />`;
     case 'todos': return html`<${TodosView} />`;
+    case 'calendar': return html`<${CalendarView} />`;
     case 'contacts': return html`<${ContactsView} />`;
     case 'docs': return html`<${DocsView} />`;
     case 'general': return html`<${GeneralView} />`;

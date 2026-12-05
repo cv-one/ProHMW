@@ -10,6 +10,12 @@ import { download, pickFiles, todayStr, fileSize, copyText, mailtoHref } from '.
 import { ViewHeader, Section, Btn, Field, Segmented, confirmDialog } from '../components/common.js';
 import { applyUpdate } from '../components/layout.js';
 
+/** Copies the current server script (to paste into the Apps Script editor). */
+async function copyScript() {
+  try { const code = await (await fetch('server/Code.gs', { cache: 'no-cache' })).text(); toast((await copyText(code)) ? t('sync.scriptCopied') : t('common.error')); }
+  catch { toast(t('common.error')); }
+}
+
 /** Google Drive sync: setup guide + connect form, or status + invite when connected. */
 function SyncSection() {
   const [url, setUrl] = useState('');
@@ -17,11 +23,6 @@ function SyncSection() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const s = store.getState().settings;
-
-  const copyScript = async () => {
-    try { const code = await (await fetch('server/Code.gs', { cache: 'no-cache' })).text(); toast((await copyText(code)) ? t('sync.scriptCopied') : t('common.error')); }
-    catch { toast(t('common.error')); }
-  };
 
   if (!sync.isConnected()) {
     const connect = async (e) => {
@@ -90,6 +91,107 @@ function SyncSection() {
   </div>`;
 }
 
+/** Shared Google Calendar: choose it, defaults for new items, send existing ones. */
+function CalendarSection() {
+  const [list, setList] = useState(null); // calendars to pick from (null = not loading/picking)
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const s = store.getState().settings;
+
+  if (!sync.isConnected()) return html`<p class="muted">${t('cal.syncFirst')}</p>`;
+  if (!sync.calendarAvailable()) return html`<div class="card warn-card">
+    <${Icon} name="alert" size=${16} />
+    <div>
+      <strong>${t('cal.updateTitle')}</strong>
+      <p class="small">${t('cal.updateText')}</p>
+      <ol class="sync-steps small">
+        <li>${t('sync.outdatedStep1')} <${Btn} small icon="copy" label=${t('sync.copyScript')} onClick=${copyScript} /></li>
+        <li>${t('cal.updateAuthorize')}</li>
+        <li>${t('sync.outdatedStep2')}</li>
+        <li>${t('sync.outdatedStep3')}</li>
+      </ol>
+    </div>
+  </div>`;
+
+  const cal = sync.sync.calendar;
+  const load = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await sync.listCalendars();
+      setList(r.calendars);
+      setPick(r.current || (r.calendars.find((c) => /hmw|projekt|project|wohnung/i.test(c.name)) || r.calendars[0] || {}).id || '');
+    } catch (e) { setErr(sync.errorText(e)); }
+    setBusy(false);
+  };
+  const choose = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await sync.setCalendar(pick); setList(null); toast(t('cal.connected')); } catch (ex) { setErr(sync.errorText(ex)); }
+    setBusy(false);
+  };
+  const stop = async () => {
+    if (await confirmDialog(t('cal.disconnectConfirm'), { ok: t('cal.disconnect') })) {
+      try { await sync.setCalendar(''); } catch (e) { setErr(sync.errorText(e)); }
+    }
+  };
+  const today = todayStr();
+  const todoIds = store.list('todos').filter((x) => !x.cal && !x.done && x.due && x.due >= today).map((x) => x.id);
+  const apptIds = store.list('entries').filter((x) => !x.cal && x.type === 'appointment' && x.date >= today && store.get('companies', x.companyId)).map((x) => x.id);
+  const sendAll = () => {
+    store.updateMany('todos', todoIds, () => ({ cal: true }));
+    store.updateMany('entries', apptIds, () => ({ cal: true }));
+    toast(t('cal.sent', { n: todoIds.length + apptIds.length }));
+  };
+
+  const picker = list && html`<form class="form-grid" onSubmit=${choose} style="margin-top:12px">
+    <${Field} label=${t('cal.choose')} class="span2">
+      <select value=${pick} onChange=${(e) => setPick(e.target.value)}>
+        ${list.map((c) => html`<option value=${c.id}>${c.name}${c.owned ? '' : ' · ' + t('cal.sharedWithYou')}</option>`)}
+      </select><//>
+    <div class="span2 button-row">
+      <${Btn} kind="primary" type="submit" icon="check" label=${t('cal.use')} disabled=${busy || !pick} />
+      <${Btn} label=${t('common.cancel')} onClick=${() => setList(null)} />
+    </div>
+  </form>`;
+
+  if (!cal) return html`<div class="card">
+    <p><strong>${t('cal.introTitle')}</strong></p>
+    <p class="muted">${t('cal.intro')}</p>
+    <ol class="sync-steps">
+      <li>${t('cal.step1')}</li>
+      <li>${t('cal.step2', { name: personName('partner') })}</li>
+      <li>${t('cal.step3')}</li>
+    </ol>
+    ${!list && html`<${Btn} kind="primary" icon="calendar" label=${busy ? t('cal.loading') : t('cal.load')} disabled=${busy} onClick=${load} />`}
+    ${picker}
+    ${err && html`<div class="error-msg">${err}</div>`}
+  </div>`;
+
+  return html`<div class="card">
+    <div class=${'sync-state ' + (cal.error ? 'error' : 'idle')}>
+      <${Icon} name=${cal.error ? 'alert' : 'calendar'} size=${22} />
+      <div>
+        <strong>${cal.name || '…'}</strong>
+        <div class="muted small">${cal.pending > 0 ? t('cal.pending', { n: cal.pending }) : t('cal.connectedText')}</div>
+        ${cal.error && html`<div class="error-msg">${sync.errorText(cal.error)}</div>`}
+      </div>
+    </div>
+    <div class="form-grid" style="margin-top:12px">
+      <label class="check span2"><input type="checkbox" checked=${s.calAppointments !== false} onChange=${(e) => store.updateSettings({ calAppointments: e.target.checked })} /> ${t('cal.defaultAppointments')}</label>
+      <label class="check span2"><input type="checkbox" checked=${s.calTodos === true} onChange=${(e) => store.updateSettings({ calTodos: e.target.checked })} /> ${t('cal.defaultTodos')}</label>
+    </div>
+    <p class="hint">${t('cal.defaultsHint')}</p>
+    ${todoIds.length + apptIds.length > 0 && html`<div class="button-row"><${Btn} icon="upload" label=${t('cal.sendExisting', { n: todoIds.length + apptIds.length })} onClick=${sendAll} /></div>`}
+    <div class="button-row" style="margin-top:8px">
+      <${Btn} icon="calendar" label=${t('cal.change')} disabled=${busy} onClick=${load} />
+      <${Btn} icon="calendar" label=${t('cal.open')} href="#/calendar" />
+      <${Btn} kind="danger-ghost" icon="x" label=${t('cal.disconnect')} onClick=${stop} />
+    </div>
+    ${picker}
+    ${err && html`<div class="error-msg">${err}</div>`}
+  </div>`;
+}
+
 function SettingsInput({ k, label, type = 'text', placeholder }) {
   const s = store.getState().settings;
   return html`<${Field} label=${label}>
@@ -153,6 +255,10 @@ export function SettingsView() {
 
     <${Section} title=${t('settings.sync')}>
       <${SyncSection} />
+    <//>
+
+    <${Section} title=${t('cal.section')}>
+      <${CalendarSection} />
     <//>
 
     <${Section} title=${t('settings.data')}>

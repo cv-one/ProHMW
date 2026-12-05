@@ -8,6 +8,7 @@ import { ASSIGNEES } from '../model.js';
 import { daysFromToday, cx, byKey, nowIso } from '../utils.js';
 import { ViewHeader, Section, Empty, Btn, TradeChip, Segmented, Avatar, shareText } from '../components/common.js';
 import { editTodo } from '../components/forms.js';
+import { calendarOn } from '../sync.js';
 
 export function todoShareText(td) {
   const lines = [];
@@ -33,6 +34,7 @@ export function TodoRow({ td, showTrade = true, showCompany = true }) {
         ${showTrade && td.tradeId && html`<${TradeChip} id=${td.tradeId} />`}
         ${showCompany && td.companyId && store.get('companies', td.companyId) && html`<a class="chip" href=${'#/company/' + td.companyId} onClick=${(e) => e.stopPropagation()}><${Icon} name="building" size=${11} />${store.get('companies', td.companyId).name}</a>`}
         ${person && html`<span><${Icon} name="user" size=${12} />${person.name}</span>`}
+        ${td.cal && td.due && !td.done && calendarOn() && html`<span title=${t('cal.inCalendar')}><${Icon} name="cloud" size=${12} /></span>`}
         ${td.notes && html`<${Icon} name="note" size=${12} />`}
       </div>
     </div>

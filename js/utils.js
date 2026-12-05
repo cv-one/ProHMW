@@ -201,6 +201,41 @@ function decodeURIComponentSafe(s) {
 /* Calendar helpers                                                    */
 /* ------------------------------------------------------------------ */
 
+/** The 6 weeks (Monday first) shown for a month 'YYYY-MM': { from, to, days }. */
+export function monthGrid(ym) {
+  const first = parseDate(ym + '-01');
+  const from = addDays(ym + '-01', -((first.getDay() + 6) % 7));
+  const days = Array.from({ length: 42 }, (_, i) => addDays(from, i));
+  return { from, to: days[41], days };
+}
+
+/** 'YYYY-MM' plus n months. */
+export function addMonths(ym, n) {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}`;
+}
+
+/**
+ * Days (local 'YYYY-MM-DD') a Google Calendar event covers, with its local start time.
+ * All-day events end on an exclusive date; timed ones end at a moment.
+ */
+export function eventDays(ev) {
+  if (ev.allDay) {
+    const last = ev.end && ev.end > ev.start ? addDays(ev.end, -1) : ev.start;
+    const out = [];
+    for (let d = ev.start; d <= last && out.length < 62; d = addDays(d, 1)) out.push(d);
+    return { days: out, time: '', endTime: '' };
+  }
+  const start = new Date(ev.start), end = new Date(ev.end || ev.start);
+  const hhmm = (d) => `${z(d.getHours())}:${z(d.getMinutes())}`;
+  const first = toDateStr(start);
+  const last = end > start ? toDateStr(new Date(end.getTime() - 1)) : first;
+  const out = [];
+  for (let d = first; d <= last && out.length < 62; d = addDays(d, 1)) out.push(d);
+  return { days: out, time: hhmm(start), endTime: hhmm(end) };
+}
+
 const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, (m) => '\\' + m);
 const utcStamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 

@@ -443,6 +443,36 @@ export function todoEvent(td) {
   return { uid: td.id, title: c ? `${c.name}: ${td.title}` : td.title, date: td.due, time: td.time || '', durationMin: 15, description, location: '' };
 }
 
+/* ---------------- calendar ---------------- */
+
+/** Kinds of dates on the calendar page. Only todos and appointments can go to the shared calendar. */
+export const CAL_KINDS = ['todo', 'appointment', 'deadline', 'log'];
+
+/**
+ * Every date the app manages between two days (inclusive), for the calendar page:
+ * todos (due), appointments, deadlines (answer expected by, offer valid until) and
+ * the activity log. `cal`: marked for the shared Google Calendar.
+ */
+export function calendarDates(from, to) {
+  const inRange = (d) => !!d && d >= from && d <= to;
+  const out = [];
+  for (const td of list('todos')) {
+    if (inRange(td.due)) out.push({ key: 'todo:' + td.id, kind: 'todo', col: 'todos', id: td.id, date: td.due, time: td.time || '', title: td.title, companyId: td.companyId || null, cal: !!td.cal, done: !!td.done });
+  }
+  for (const e of list('entries')) {
+    if (!get('companies', e.companyId)) continue;
+    const base = { col: 'entries', id: e.id, companyId: e.companyId, entryType: e.type };
+    if (e.type === 'appointment') { if (inRange(e.date)) out.push({ ...base, key: 'appt:' + e.id, kind: 'appointment', date: e.date, time: e.time || '', title: e.title, cal: !!e.cal }); }
+    else if (inRange(e.date)) out.push({ ...base, key: 'log:' + e.id, kind: 'log', date: e.date, time: e.time || '', title: e.title });
+    if (isOpenWaiting(e) && inRange(e.expectedBy)) out.push({ ...base, key: 'wait:' + e.id, kind: 'deadline', deadline: 'waiting', date: e.expectedBy, time: '', title: e.title });
+    if (e.type === 'offer' && inRange(e.validUntil)) out.push({ ...base, key: 'valid:' + e.id, kind: 'deadline', deadline: 'offer', date: e.validUntil, time: '', title: e.title });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+}
+
+/** Is an app item (todo or entry) still there? Used to hide calendar copies of app items. */
+export const hasCalendarItem = (id) => !!(get('todos', id) || get('entries', id));
+
 /* ---------------- general (contacts with a category) ---------------- */
 
 export const generalContacts = () => list('contacts').filter((c) => c.category);

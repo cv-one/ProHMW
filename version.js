@@ -4,6 +4,22 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.6.0',
+    date: '2026-12-05',
+    en: [
+      'New calendar page: all todos, appointments, deadlines and (optionally) the activity log in a month view or as a list',
+      'Optional shared Google Calendar: ticked todos and appointments are put in it and kept up to date; its other events show in the app',
+      'Calendar filters: only in the app, app + calendar, other calendar events; plus by kind',
+      'Needs the sync script version 3 for the Google Calendar (Settings shows the steps)',
+    ],
+    de: [
+      'Neue Seite „Kalender“: alle Aufgaben, Termine, Fristen und auf Wunsch der Verlauf als Monat oder Liste',
+      'Optional gemeinsamer Google Kalender: angehakte Aufgaben und Termine werden eingetragen und aktuell gehalten; seine anderen Termine erscheinen in der App',
+      'Kalenderfilter: nur in der App, App + Kalender, andere Kalendertermine; dazu nach Art',
+      'Für den Google Kalender braucht es das Sync-Script Version 3 (die Einstellungen zeigen die Schritte)',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-05',
     en: [

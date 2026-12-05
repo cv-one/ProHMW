@@ -10,7 +10,7 @@ import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRAD
 import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, hostOf, readFileDate, googleCalendarUrl } from '../utils.js';
 import { Dialog, Btn, Field, confirmDialog, Segmented } from './common.js';
 import { TagInput, withDraft, tagSuggestions } from './tags.js';
-import { getDocumentBlob } from '../sync.js';
+import { getDocumentBlob, calendarOn, sync } from '../sync.js';
 
 const val = (setF, f, k) => ({ value: f[k] ?? '', onInput: (e) => setF({ ...f, [k]: e.target.value }) });
 
@@ -194,7 +194,8 @@ function EntryForm({ company, entry, defaults, close }) {
     const type = defaults.type || 'inquiry';
     const ty = entryType(type);
     return {
-      type, date: todayStr(), time: '', title: '', notes: '', amount: '', validUntil: '',
+      type, date: defaults.date || todayStr(), time: '', title: '', notes: '', amount: '', validUntil: '',
+      cal: store.getState().settings.calAppointments !== false,
       tradeId: defaults.tradeId || (company.tradeIds || [])[0] || null, personId: store.likelyPerson(company.id),
       waiting: !!ty.wait, expectedBy: ty.wait ? addDays(todayStr(), ty.waitDays) : '',
     };
@@ -217,6 +218,7 @@ function EntryForm({ company, entry, defaults, close }) {
       type: f.type, date: f.date || todayStr(), time: f.time || '', title: f.title.trim(), notes: f.notes,
       amount: ty.amount ? parseAmount(f.amount) : null, validUntil: f.type === 'offer' ? f.validUntil : '',
       tradeId: f.tradeId || null, personId: f.personId || '', waiting: !!f.waiting, expectedBy: f.waiting ? f.expectedBy : '',
+      cal: f.type === 'appointment' && !!f.cal,
     };
     let item;
     if (entry) {
@@ -258,6 +260,7 @@ function EntryForm({ company, entry, defaults, close }) {
             ${companyTrades.map((tr) => html`<option value=${tr.id}>${tr.name}</option>`)}
           </select><//>`}
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+        ${f.type === 'appointment' && calendarOn() && html`<${CalCheck} checked=${!!f.cal} onChange=${(v) => setF({ ...f, cal: v })} />`}
         <div class="span2 waiting-box">
           <label class="check"><input type="checkbox" checked=${f.waiting} onChange=${(e) => setF({ ...f, waiting: e.target.checked, expectedBy: f.expectedBy || addDays(todayStr(), 7) })} />
             <${Icon} name="clock" size=${14} /> ${t('entry.waiting')}</label>
@@ -283,12 +286,22 @@ function EntryForm({ company, entry, defaults, close }) {
 export const editTodo = (id, defaults = {}) =>
   openModal((close) => html`<${TodoForm} todo=${id && store.get('todos', id)} defaults=${defaults} close=${close} />`);
 
+/** "Put it in the shared calendar" checkbox (only when a calendar is chosen in Settings). */
+function CalCheck({ checked, onChange, disabled, hint }) {
+  return html`<label class="check span2 cal-check">
+    <input type="checkbox" checked=${checked} disabled=${disabled} onChange=${(e) => onChange(e.target.checked)} />
+    <${Icon} name="calendar" size=${14} /> ${t('cal.putInCalendar', { name: sync.calendar?.name || '' })}
+    ${hint && html`<span class="muted small"> · ${hint}</span>`}
+  </label>`;
+}
+
 const DUE_SHORTCUTS = [['tomorrow', 1], ['in3', 3], ['week', 7], ['twoWeeks', 14]];
 
 function TodoForm({ todo, defaults, close }) {
   const [f, setF] = useState(() => {
     if (todo) return { personId: '', time: '', ...todo };
-    const d = { title: '', notes: '', due: '', time: '', assignee: 'me', tradeId: null, companyId: null, personId: '', done: false, ...defaults };
+    const d = { title: '', notes: '', due: '', time: '', assignee: 'me', tradeId: null, companyId: null, personId: '', done: false,
+      cal: store.getState().settings.calTodos === true, ...defaults };
     if (d.companyId && !d.personId) d.personId = store.likelyPerson(d.companyId);
     return d;
   });
@@ -297,7 +310,7 @@ function TodoForm({ todo, defaults, close }) {
     e.preventDefault();
     if (!f.title.trim()) return;
     const data = { title: f.title.trim(), notes: f.notes, due: f.due, time: f.due ? f.time || '' : '', assignee: f.assignee, tradeId: f.tradeId || null, companyId: f.companyId || null,
-      personId: f.companyId && people.some((p) => p.id === f.personId) ? f.personId : '', done: !!f.done, doneAt: f.done ? (todo?.doneAt || new Date().toISOString()) : null };
+      personId: f.companyId && people.some((p) => p.id === f.personId) ? f.personId : '', cal: !!f.cal, done: !!f.done, doneAt: f.done ? (todo?.doneAt || new Date().toISOString()) : null };
     close(todo ? store.update('todos', todo.id, data) : store.create('todos', data));
   };
   const del = async () => { close(); if (await confirmDialog(t('todo.confirmDelete'))) store.remove('todos', todo.id); };
@@ -326,7 +339,8 @@ function TodoForm({ todo, defaults, close }) {
             ${people.map((p) => html`<option value=${p.id}>${p.name}${p.role ? ' · ' + p.role : ''}${p.phone ? ' · ' + p.phone : ''}</option>`)}
           </select><//>`}
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
-        ${f.due && f.title.trim() && html`<div class="span2"><${Btn} small icon="calendar" label=${t('todo.addToCalendar')} title=${t('todo.calendarHint')}
+        ${calendarOn() && html`<${CalCheck} checked=${!!f.cal} disabled=${!f.due} hint=${!f.due ? t('cal.needsDate') : ''} onChange=${(v) => setF({ ...f, cal: v })} />`}
+        ${!calendarOn() && f.due && f.title.trim() && html`<div class="span2"><${Btn} small icon="calendar" label=${t('todo.addToCalendar')} title=${t('todo.calendarHint')}
           href=${googleCalendarUrl(store.todoEvent({ ...f, id: todo?.id || '' }))} target="_blank" /></div>`}
         ${todo && html`<label class="check span2"><input type="checkbox" checked=${f.done} onChange=${(e) => setF({ ...f, done: e.target.checked })} /> ${t('todo.done')}</label>`}
       </div>

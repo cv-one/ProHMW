@@ -28,6 +28,7 @@ offers, orders), what we're still **waiting for**, todos for both of us, contact
 | Links | Useful websites with tags, tag filter, sorting (A–Z, newest, website) and grouping (tag, trade) |
 | Tags | Select several documents or links and tag them at once; rename or delete a tag everywhere |
 | Notes | Free text with autosave, optionally per trade, pin important ones |
+| Calendar | Month view and list of every date in the app (todos, appointments, deadlines, activity log). Optional **shared Google Calendar** (script v3): todos and appointments you tick go into it and stay up to date; its other events show too. Filters: only in the app / app + calendar / other calendar events, and by kind |
 | Share | Any todo, note, entry or company: e-mail it to your partner, use Android's share menu (WhatsApp, Gmail …), or copy it |
 | Phone/e-mail finder | Paste a company's contact page and the app picks out the phone numbers and e-mail addresses |
 | Search | ⌘K / Ctrl+K: jump to anything or run a command |

@@ -42,7 +42,36 @@ function fakeGoogle() {
       getParents: () => iter(f.parents.map(folder)),
     };
   };
+  // Google Calendar: calendars with events (times in UTC, like Session/calendar time zone below).
+  const cals = new Map();
+  let evn = 0;
+  const eventObj = (cal, e) => ({
+    getId: () => e.id, getTitle: () => e.title, getLocation: () => e.location || '', getDescription: () => e.description || '',
+    setTitle: (v) => { e.title = v; }, setDescription: (v) => { e.description = v; }, setLocation: (v) => { e.location = v; },
+    setTime: (st, en) => { Object.assign(e, { allDay: false, start: st, end: en }); }, setAllDayDate: (d) => { Object.assign(e, { allDay: true, start: d, end: null }); },
+    setTag: (k, v) => { e.tags[k] = v; }, getTag: (k) => e.tags[k] ?? null, deleteEvent: () => { cal.events.delete(e.id); },
+    isAllDayEvent: () => e.allDay, getStartTime: () => e.start, getEndTime: () => e.end,
+    getAllDayStartDate: () => new Date(e.start.toISOString().slice(0, 10) + 'T00:00:00Z'),
+    getAllDayEndDate: () => new Date(new Date(e.start.toISOString().slice(0, 10) + 'T00:00:00Z').getTime() + 86400000),
+  });
+  const calendarObj = (id) => {
+    const cal = cals.get(id);
+    const add = (e) => { const ev = { id: 'ev' + (++evn) + '@google.com', tags: {}, ...e }; cal.events.set(ev.id, ev); return eventObj(cal, ev); };
+    return {
+      getId: () => id, getName: () => cal.name, isOwnedByMe: () => cal.owned, getTimeZone: () => 'UTC',
+      getEventById: (eid) => (cal.events.has(eid) ? eventObj(cal, cal.events.get(eid)) : null),
+      createEvent: (title, start, end) => add({ title, start, end, allDay: false }),
+      createAllDayEvent: (title, date) => add({ title, start: date, end: null, allDay: true }),
+      getEvents: (from, to) => [...cal.events.values()].filter((e) => e.start >= from && e.start < to).map((e) => eventObj(cal, e)),
+    };
+  };
+  const addCalendar = (id, name, owned = true) => { cals.set(id, { name, owned, events: new Map() }); return calendarObj(id); };
   const services = {
+    CalendarApp: {
+      getAllCalendars: () => [...cals.keys()].map(calendarObj),
+      getCalendarById: (id) => (cals.has(id) ? calendarObj(id) : null),
+    },
+    Session: { getScriptTimeZone: () => 'UTC' },
     DriveApp: {
       createFolder: (name) => { const fid = 'folder' + (++n); folders.set(fid, { name, parent: null, trashed: false }); return folder(fid); },
       getFolderById: (id) => { if (!folders.has(id)) throw new Error('not found'); return folder(id); },
@@ -55,10 +84,11 @@ function fakeGoogle() {
       getUuid: () => Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2),
       base64Decode: (s) => 'bytes:' + s, base64Encode: (b) => String(b).replace(/^bytes:/, ''),
       newBlob: (bytes, mime, name) => ({ bytes, mime, name }), formatDate: (d) => d.toISOString().slice(0, 10),
+      parseDate: (str) => new Date(str.replace(' ', 'T') + ':00Z'), base64EncodeWebSafe: (str) => 'b64-' + str.replace(/\W/g, ''),
     },
     Logger: { log: () => {} },
   };
-  return { services, files, folders };
+  return { services, files, folders, cals, addCalendar };
 }
 
 async function readText(path) {
@@ -70,7 +100,7 @@ async function readText(path) {
 const src = await readText('server/Code.gs');
 const fake = fakeGoogle();
 const names = Object.keys(fake.services);
-const gas = new Function(...names, src + '\nreturn { setup, resetKey, doPost, handle_, applyChanges_, changesSince_ };')(...names.map((k) => fake.services[k]));
+const gas = new Function(...names, src + '\nreturn { setup, resetKey, doPost, handle_, applyChanges_, changesSince_, eventFor_, planCalendar_ };')(...names.map((k) => fake.services[k]));
 const KEY = gas.setup();
 const URL_ = 'https://script.google.com/macros/s/test/exec';
 // What a device sends/receives goes through JSON, like over the network:
@@ -194,7 +224,7 @@ await test('links sync; an old script (v1) is detected and links follow after it
   await sync.syncNow();
   eq(sync.sync.outdated, false);
   eq(server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes.links.map((l) => l.id), [link.id], 'link arrived');
-  eq(server({ op: 'ping', key: KEY }).version, 2);
+  eq(server({ op: 'ping', key: KEY }).version, 3);
 });
 
 await test('server: unknown collection names are accepted, bad ones ignored', () => {
@@ -202,6 +232,86 @@ await test('server: unknown collection names are accepted, bad ones ignored', ()
   const r = gas.applyChanges_(data, { recipes: [{ id: 'r1', updatedAt: '2026-01-01T00:00:00Z' }], __proto__x: [{ id: 'x', updatedAt: '2026-01-01T00:00:00Z' }], 'Bad-Name': [{ id: 'y', updatedAt: '2026-01-01T00:00:00Z' }] });
   eq([r.accepted, Object.keys(data.items)], [1, ['recipes']]);
   eq(Object.keys(gas.changesSince_(data, 0)), ['recipes']);
+});
+
+/* ---------------- shared Google Calendar ---------------- */
+
+await test('calendar: which items become events', () => {
+  const items = { companies: { c1: { id: 'c1', name: 'Huber', address: 'Hauptstr. 1', phones: ['01 234'], people: [{ id: 'p1', name: 'Fr. Maier', phone: '0664 1' }] } } };
+  eq(gas.eventFor_('todos', { id: 't', title: 'Anrufen', due: '2026-12-10', cal: false }, items), null, 'not ticked');
+  eq(gas.eventFor_('todos', { id: 't', title: 'Anrufen', due: '', cal: true }, items), null, 'no date');
+  eq(gas.eventFor_('todos', { id: 't', title: 'Anrufen', due: '2026-12-10', cal: true, done: true }, items), null, 'done');
+  const td = gas.eventFor_('todos', { id: 't', title: 'Anrufen', due: '2026-12-10', time: '09:30', cal: true, companyId: 'c1', personId: 'p1' }, items);
+  eq([td.title, td.date, td.time, td.minutes, td.description], ['Huber: Anrufen', '2026-12-10', '09:30', 15, 'Huber\nFr. Maier · 0664 1\n\n— Project HMW']);
+  const ap = gas.eventFor_('entries', { id: 'e', type: 'appointment', title: 'Besichtigung', date: '2026-12-11', time: '', cal: true, companyId: 'c1' }, items);
+  eq([ap.title, ap.time, ap.location, ap.description], ['Huber: Besichtigung', '', 'Hauptstr. 1', 'Huber\n01 234\n\n— Project HMW']);
+  eq(gas.eventFor_('entries', { id: 'e', type: 'call', date: '2026-12-11', cal: true, companyId: 'c1' }, items), null, 'only appointments');
+});
+
+await test('calendar: script without calendar answers as before', async () => {
+  const p = server({ op: 'ping', key: KEY });
+  eq([p.version, p.calendar], [3, null]);
+  eq(server({ op: 'events', key: KEY, from: '2026-12-01', to: '2026-12-31' }).events, []);
+  await sync.syncNow();
+  eq([sync.sync.version, sync.sync.calendar, sync.calendarAvailable(), sync.calendarOn()], [3, null, true, false]);
+});
+
+let calTodo, calAppt, shared;
+await test('calendar: choose it, ticked todos and appointments become events', async () => {
+  shared = fake.addCalendar('shared@group.calendar.google.com', 'Project HMW');
+  fake.addCalendar('me@gmail.com', 'Christian');
+  const { calendars } = await sync.listCalendars();
+  eq(calendars.map((c) => c.name), ['Project HMW', 'Christian']);
+  const c = store.list('companies')[0];
+  calTodo = store.create('todos', { title: 'Rückruf', due: '2026-12-10', time: '09:30', cal: true, companyId: c.id, done: false });
+  calAppt = store.addEntry(c.id, { type: 'appointment', date: '2026-12-11', time: '14:00', title: 'Besichtigung', cal: true });
+  store.create('todos', { title: 'Nur in der App', due: '2026-12-12', cal: false, done: false });
+  await sync.setCalendar(shared.getId());
+  eq(sync.sync.calendar.name, 'Project HMW');
+  ok(sync.calendarOn(), 'calendar on');
+  await sync.syncNow();
+  const evs = [...fake.cals.get(shared.getId()).events.values()];
+  eq(evs.map((e) => [e.title, e.tags.hmw, e.allDay]).sort(), [['Huber: Besichtigung', calAppt.id, false], ['Huber: Rückruf', calTodo.id, false]]);
+  eq(evs.find((e) => e.tags.hmw === calAppt.id).start.toISOString(), '2026-12-11T14:00:00.000Z');
+});
+
+await test('calendar: edits update the same event; done or unticked removes it', async () => {
+  const before = [...fake.cals.get(shared.getId()).events.keys()];
+  store.update('entries', calAppt.id, { time: '15:30' });
+  await sync.syncNow();
+  const evs = fake.cals.get(shared.getId()).events;
+  eq([...evs.keys()], before, 'same events');
+  eq([...evs.values()].find((e) => e.tags.hmw === calAppt.id).start.toISOString(), '2026-12-11T15:30:00.000Z');
+  store.update('todos', calTodo.id, { done: true });
+  store.update('entries', calAppt.id, { cal: false });
+  await sync.syncNow();
+  eq(evs.size, 0, 'both removed');
+  store.update('todos', calTodo.id, { done: false, time: '' });
+  await sync.syncNow();
+  eq([...evs.values()].map((e) => [e.title, e.allDay]), [['Huber: Rückruf', true]], 'back, as all-day event');
+});
+
+await test('calendar: the app reads all events and knows which came from the app', async () => {
+  shared.createEvent('Zahnarzt', new Date('2026-12-10T08:00:00Z'), new Date('2026-12-10T09:00:00Z'));
+  const events = await sync.fetchEvents('2026-12-01', '2026-12-31', { force: true });
+  eq(events.map((e) => [e.title, e.item, e.allDay, e.start]).sort(), [['Huber: Rückruf', calTodo.id, true, '2026-12-10'], ['Zahnarzt', '', false, '2026-12-10T08:00:00.000Z']]);
+  ok(events.every((e) => e.url.startsWith('https://calendar.google.com/')), 'links');
+  eq(server({ op: 'events', key: KEY, from: '2026-01-01', to: '2027-12-31' }).error, 'bad range', 'range limit');
+});
+
+await test('calendar: many items go in over several syncs', async () => {
+  for (let i = 0; i < 30; i++) store.create('todos', { title: 'T' + i, due: '2026-12-20', cal: true, done: false });
+  await sync.syncNow();
+  ok(sync.sync.calendar.pending > 0, 'some still pending');
+  await sync.syncNow();
+  eq(sync.sync.calendar.pending, 0);
+  eq(fake.cals.get(shared.getId()).events.size, 32, '30 todos + Rückruf + the dentist');
+});
+
+await test('calendar: stop using it', async () => {
+  await sync.setCalendar('');
+  eq([sync.sync.calendar, sync.calendarOn()], [null, false]);
+  eq(server({ op: 'setCalendar', key: KEY, id: 'nope' }).error, 'calendar not found');
 });
 
 await test('wrong key gives a clear error and keeps the device usable', async () => {

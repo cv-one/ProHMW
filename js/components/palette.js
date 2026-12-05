@@ -26,6 +26,7 @@ function buildItems() {
     nav(t('nav.home'), 'home', '/home', t('palette.view')),
     nav(t('nav.waiting'), 'clock', '/waiting', t('palette.view')),
     nav(t('nav.todos'), 'todos', '/todos', t('palette.view')),
+    nav(t('nav.calendar'), 'calendar', '/calendar', t('palette.view')),
     nav(t('nav.general'), 'key', '/general', t('palette.view')),
     nav(t('nav.contacts'), 'contacts', '/contacts', t('palette.view')),
     nav(t('nav.docs'), 'docs', '/docs', t('palette.view')),

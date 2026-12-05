@@ -10,6 +10,7 @@ import { ViewHeader, Section, Empty, Btn, StatusPill, TradeChip, shareText, open
 import { editCompany, editEntry, editTodo, editPerson } from '../components/forms.js';
 import { TodoRow } from './todos.js';
 import { DocList, UploadButton } from './docs.js';
+import { calendarOn, sync } from '../sync.js';
 
 const QUICK_TYPES = ['inquiry', 'call', 'appointment', 'offer', 'note'];
 
@@ -56,8 +57,9 @@ function Entry({ c, e }) {
         ${person && html`<span class="entry-person"><${Icon} name="user" size=${12} />${person.name}</span>`}
         ${e.tradeId && (c.tradeIds || []).length > 1 && html`<${TradeChip} id=${e.tradeId} />`}
         <span class="entry-actions">
+          ${e.type === 'appointment' && e.cal && calendarOn() && html`<span class="entry-cal muted small" title=${t('cal.putInCalendar', { name: sync.calendar?.name || '' })}><${Icon} name="cloud" size=${12} />${t('cal.inCalendar')}</span>`}
           ${e.type === 'appointment' && html`
-            <${Btn} small kind="ghost" icon="calendar" href=${googleCalendarUrl(ev())} target="_blank" title=${t('entry.addToCalendar')} />
+            ${!(e.cal && calendarOn()) && html`<${Btn} small kind="ghost" icon="calendar" href=${googleCalendarUrl(ev())} target="_blank" title=${t('entry.addToCalendar')} />`}
             <${Btn} small kind="ghost" icon="download" title=${t('entry.downloadIcs')} onClick=${() => download(`termin-${e.date}.ics`, makeIcs(ev()), 'text/calendar')} />`}
           <${Btn} small kind="ghost" icon="share" title=${t('share.title')} onClick=${() => shareText(entryShareText(c, e))} />
           <${Btn} small kind="ghost" icon="edit" title=${t('entry.edit')} onClick=${() => editEntry(c.id, e.id)} />

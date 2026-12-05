@@ -18,6 +18,7 @@ export function ExplorerPage({ route }) {
 
 export function MoreView() {
   const items = [
+    { path: '/calendar', icon: 'calendar', label: t('nav.calendar') },
     { path: '/general', icon: 'key', label: t('nav.general'), n: store.generalContacts().length },
     { path: '/contacts', icon: 'contacts', label: t('nav.contacts'), n: store.list('contacts').length + store.list('companies').length },
     { path: '/docs', icon: 'docs', label: t('nav.docs'), n: store.list('documents').length },

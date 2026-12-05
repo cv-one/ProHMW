@@ -235,6 +235,30 @@ test('company todos: contact person and calendar event', () => {
   store.remove('todos', td.id); store.remove('companies', c.id);
 });
 
+test('calendar: month grid, Google event days, app dates', () => {
+  const g = utils.monthGrid('2026-12');
+  eq([g.from, g.to, g.days.length], ['2026-11-30', '2027-01-10', 42], 'Monday first, 6 weeks');
+  eq([utils.addMonths('2026-12', 1), utils.addMonths('2026-01', -1)], ['2027-01', '2025-12']);
+  eq(utils.eventDays({ allDay: true, start: '2026-12-24', end: '2026-12-27' }).days, ['2026-12-24', '2026-12-25', '2026-12-26'], 'end is exclusive');
+  eq(utils.eventDays({ allDay: true, start: '2026-12-24', end: '2026-12-24' }).days, ['2026-12-24']);
+  const local = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi).toISOString();
+  const timed = utils.eventDays({ allDay: false, start: local(2026, 12, 10, 8, 0), end: local(2026, 12, 10, 9, 30) });
+  eq([timed.days, timed.time, timed.endTime], [['2026-12-10'], '08:00', '09:30']);
+  eq(utils.eventDays({ allDay: false, start: local(2026, 12, 10, 22, 0), end: local(2026, 12, 11, 0, 0) }).days, ['2026-12-10'], 'ends at midnight: one day');
+
+  const c = store.create('companies', { name: 'Huber', tradeIds: [] });
+  const td = store.create('todos', { title: 'Rückruf', due: '2026-12-10', time: '09:30', cal: true, done: false });
+  const ap = store.addEntry(c.id, { type: 'appointment', date: '2026-12-11', time: '14:00', title: 'Besichtigung' });
+  const call = store.addEntry(c.id, { type: 'call', date: '2026-12-02', waiting: true, expectedBy: '2026-12-09' });
+  const offer = store.addEntry(c.id, { type: 'offer', date: '2026-11-20', validUntil: '2026-12-31', amount: 100 });
+  const list = store.calendarDates('2026-12-01', '2026-12-31').filter((x) => [td.id, ap.id, call.id, offer.id].includes(x.id));
+  eq(list.map((x) => [x.kind, x.date, x.deadline || '', !!x.cal]), [
+    ['log', '2026-12-02', '', false], ['deadline', '2026-12-09', 'waiting', false], ['todo', '2026-12-10', '', true],
+    ['appointment', '2026-12-11', '', false], ['deadline', '2026-12-31', 'offer', false]]);
+  ok(store.hasCalendarItem(td.id) && store.hasCalendarItem(ap.id) && !store.hasCalendarItem('nope'));
+  [ap, call, offer].forEach((e) => store.remove('entries', e.id)); store.remove('todos', td.id); store.remove('companies', c.id);
+});
+
 test('document dates: read from PDF/EXIF bytes, periods, month groups, origin', () => {
   eq(utils.embeddedDate('%PDF-1.7 ... /Producer (Word) /CreationDate (D:20260312094500+01\'00\') /ModDate (D:20260401)'), '2026-03-12');
   eq(utils.embeddedDate('<x:xmpmeta><xmp:CreateDate>2025-11-03T10:00:00Z</xmp:CreateDate>'), '2025-11-03');
@@ -270,6 +294,9 @@ test('every t() key used in the code exists in both languages', () => {
     ...['saved', 'saving', 'error'].map((x) => 'status.' + x),
     ...['overdue', 'today', 'week', 'later', 'someday', 'done'].map((x) => 'todo.g.' + x),
     ...['tomorrow', 'in3', 'week', 'twoWeeks'].map((x) => 'todo.dueIn.' + x),
+    ...store.CAL_KINDS.flatMap((x) => ['cal.kinds.' + x, 'cal.kind.' + x]),
+    ...['internal', 'synced', 'other'].map((x) => 'cal.src.' + x),
+    ...['waiting', 'offer'].map((x) => 'cal.deadline.' + x),
     ...['none', 'trade', 'tag', 'type', 'month'].map((x) => 'docs.group.' + x),
     ...['all', 'company', 'general', 'internal'].map((x) => 'docs.origin.' + x),
     ...['all', '30d', '12m', 'year', 'lastYear', 'custom'].map((x) => 'docs.period.' + x),
@@ -277,7 +304,7 @@ test('every t() key used in the code exists in both languages', () => {
     ...store.DOC_KINDS.map((x) => 'docs.type.' + x),
     ...['name', 'new', 'site'].map((x) => 'links.sort.' + x),
     ...model.CONTACT_CATEGORIES.map((x) => 'gcat.' + x.id),
-    ...['home', 'explorer', 'waiting', 'todos', 'general', 'contacts', 'docs', 'links', 'notes', 'settings', 'more'].map((x) => 'nav.' + x),
+    ...['home', 'explorer', 'waiting', 'todos', 'general', 'contacts', 'docs', 'links', 'notes', 'settings', 'more', 'calendar'].map((x) => 'nav.' + x),
   ];
   const missing = [...used, ...dynamic].filter((k) => !i18n.hasKey(k));
   eq(missing, [], 'missing translation keys');
@@ -286,7 +313,7 @@ test('every t() key used in the code exists in both languages', () => {
 test('no unused translation keys (keeps the dictionary tidy)', () => {
   if (!globalThis.__usedKeys) return;
   const used = new Set(globalThis.__usedKeys);
-  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'todo.dueIn.', 'nav.'];
+  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'todo.dueIn.', 'cal.kinds.', 'cal.kind.', 'cal.src.', 'cal.deadline.', 'nav.'];
   const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
   eq(unused, [], 'unused keys');
 });

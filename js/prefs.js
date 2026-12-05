@@ -15,6 +15,8 @@ const defaults = {
   docsSort: 'new',     // documents page: 'new' | 'old' | 'name'
   linksSort: 'name',   // links page: 'name' | 'new' | 'site'
   linksGroup: 'none',  // links page: 'none' | 'tag' | 'trade'
+  calView: 'month',    // calendar page: 'month' | 'list'
+  calHide: ['log'],    // calendar page: hidden kinds/sources (todo, appointment, deadline, log, internal, synced, other)
 };
 
 let prefs = { ...defaults };

@@ -49,3 +49,15 @@ The sync key protects it: without the key the script answers nothing.
   the new key.
 - **After an update of `Code.gs`:** paste the new code → *Deploy → Manage deployments* → ✏️ Edit →
   *Version: New version* → *Deploy*. The URL stays the same.
+
+## Optional: shared Google Calendar (script version 3)
+
+1. Update the script as above, but before deploying choose the function **authorizeCalendar** at the
+   top of the editor, click **Run** and allow calendar access. Then deploy a new version.
+2. In Google Calendar create a calendar (e.g. "Project HMW") and share it with your partner with
+   "Make changes to events".
+3. In the app: *Settings → Shared Google Calendar → Load my calendars*, pick it.
+
+Todos and appointments with the "shared calendar" box ticked are then created, updated and removed
+there by the script (up to 25 per sync; the rest follows within seconds). The calendar page in the
+app also shows the calendar's other events. Events stay in the calendar if you stop using it.

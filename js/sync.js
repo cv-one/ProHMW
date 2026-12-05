@@ -18,10 +18,14 @@ export const sync = {
   error: '',
   folderUrl: '',
   outdated: false,  // the Apps Script is older than this app needs (some data doesn't sync yet)
+  version: 0,       // version of the Apps Script (0 = unknown yet)
+  calendar: null,   // shared Google Calendar chosen in the script: { id, name, pending, error }
 };
 
 /** Script version this app needs. 2 = accepts any collection (links, …). */
 export const SERVER_NEEDED = 2;
+/** Script version needed for the shared Google Calendar (optional feature). */
+export const CALENDAR_NEEDED = 3;
 
 let cfg = null;            // { url, key, rev, cursor, folderUrl, lastSync }
 let running = null;        // promise of the sync in progress
@@ -59,7 +63,7 @@ async function call(body, conf = cfg) {
 export async function init({ auto = true } = {}) {
   cfg = (await kvGet('sync')) || null;
   if (!cfg) { set({ state: 'off' }); return; }
-  set({ state: 'idle', lastSync: cfg.lastSync || null, folderUrl: cfg.folderUrl || '' });
+  set({ state: 'idle', lastSync: cfg.lastSync || null, folderUrl: cfg.folderUrl || '', version: cfg.version || 0, calendar: cfg.calendar || null });
   if (!auto || listening || !triggersEnabled) return;
   listening = true;
   store.localChanged.on(syncSoon);
@@ -79,9 +83,9 @@ export async function connect(url, key) {
   const probe = { url, key };
   const ping = await call({ op: 'ping' }, probe);
   const wasConnected = !!cfg;
-  cfg = { url, key, rev: 0, cursor: '', folderUrl: ping.folderUrl || '', lastSync: null };
+  cfg = { url, key, rev: 0, cursor: '', folderUrl: ping.folderUrl || '', lastSync: null, version: ping.version || 1, calendar: ping.calendar || null };
   await save();
-  set({ state: 'idle', folderUrl: cfg.folderUrl, error: '' });
+  set({ state: 'idle', folderUrl: cfg.folderUrl, error: '', version: cfg.version, calendar: cfg.calendar });
   await syncNow({ first: true, serverHasData: ping.items > 0 });
   if (!wasConnected) init({ auto: true }).catch(() => {});
   return ping;
@@ -90,7 +94,8 @@ export async function connect(url, key) {
 export async function disconnect() {
   cfg = null;
   await kvSet('sync', null);
-  set({ state: 'off', lastSync: null, error: '', folderUrl: '', outdated: false });
+  set({ state: 'off', lastSync: null, error: '', folderUrl: '', outdated: false, version: 0, calendar: null });
+  eventCache.clear();
 }
 
 /* ---------------- sync ---------------- */
@@ -132,14 +137,67 @@ async function run({ first = false, serverHasData = false } = {}) {
     cfg.rev = res.rev;
     cfg.cursor = cursor;
     cfg.lastSync = nowIso();
+    cfg.version = res.version || 1;
+    cfg.calendar = cfg.version >= CALENDAR_NEEDED ? res.calendar || null : null;
     await save();
 
     await uploadPendingDocuments();
-    set({ state: 'idle', lastSync: cfg.lastSync, error: '', outdated });
+    set({ state: 'idle', lastSync: cfg.lastSync, error: '', outdated, version: cfg.version, calendar: cfg.calendar });
+    // The script writes a limited number of calendar events per sync: continue soon.
+    if (cfg.calendar?.pending > 0 && triggersEnabled) setTimeout(() => syncNow(), 4000);
   } catch (e) {
     const offline = globalThis.navigator && navigator.onLine === false;
     set({ state: offline ? 'offline' : 'error', error: String(e?.message || e) });
   }
+}
+
+/* ---------------- shared Google Calendar ---------------- */
+
+/** True when the script can use a calendar (version 3+). */
+export const calendarAvailable = () => !!cfg && sync.version >= CALENDAR_NEEDED;
+/** True when a shared calendar is chosen: items marked `cal` go there. */
+export const calendarOn = () => !!(cfg && sync.calendar?.id);
+
+/** Calendars the script's Google account can see: [{ id, name, owned }]. */
+export async function listCalendars() {
+  const res = await call({ op: 'calendars' });
+  return { current: res.current || '', calendars: res.calendars || [] };
+}
+
+/** Choose the shared calendar ('' = stop using one), then sync. */
+export async function setCalendar(id) {
+  const res = await call({ op: 'setCalendar', id: id || '' });
+  cfg.calendar = res.calendar || null;
+  await save();
+  eventCache.clear();
+  set({ calendar: cfg.calendar });
+  syncNow();
+  return cfg.calendar;
+}
+
+// Events of the shared calendar, per range; kept for offline viewing.
+const eventCache = new Map(); // 'from|to' → { at, events }
+const EVENT_TTL = 60 * 1000;
+
+/** Cached events for a range (or null), without asking the server. */
+export async function cachedEvents(from, to) {
+  const k = from + '|' + to;
+  if (!eventCache.has(k)) { const saved = await kvGet('calEvents').catch(() => null); if (saved?.[k]) eventCache.set(k, saved[k]); }
+  return eventCache.get(k)?.events || null;
+}
+
+/** Events of the shared calendar between two days (inclusive). Asks the server at most once a minute per range. */
+export async function fetchEvents(from, to, { force = false } = {}) {
+  if (!calendarOn()) return [];
+  const k = from + '|' + to;
+  const hit = eventCache.get(k);
+  if (hit && !force && Date.now() - hit.at < EVENT_TTL) return hit.events;
+  const res = await call({ op: 'events', from, to });
+  const entry = { at: Date.now(), events: res.events || [] };
+  eventCache.set(k, entry);
+  const keep = Object.fromEntries([...eventCache].slice(-6));
+  kvSet('calEvents', keep).catch(() => {});
+  return entry.events;
 }
 
 /* ---------------- documents ---------------- */
@@ -206,6 +264,8 @@ export function errorText(e) {
   if (m === 'bad-url') return t('sync.errUrl');
   if (m === 'unauthorized') return t('sync.errKey');
   if (m === 'bad-response') return t('sync.errDeploy');
+  if (m === 'calendar not found') return t('cal.errNotFound');
+  if (/permission|authoriz|berechtigung/i.test(m)) return t('cal.errAuth');
   if (/fetch|network|load failed/i.test(m)) return t('sync.errNetwork');
   return t('sync.errOther', { m });
 }

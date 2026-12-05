@@ -10,6 +10,8 @@
  *   2. Run the function `setup` (allow access when asked). The log shows your sync key.
  *   3. Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone → Deploy.
  *   4. In the app: Settings → Sync → paste the web app URL and the sync key.
+ *   5. Optional, shared Google Calendar: run the function `authorizeCalendar` once
+ *      (allow calendar access), then pick the calendar in the app (Settings → Calendar).
  *
  * After changing this file: Deploy → Manage deployments → Edit → Version: New version.
  */
@@ -23,8 +25,14 @@ var COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes
 var MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 // Version 2: accepts any collection name, so new kinds of data in the app (like `links`)
 // sync without changing this script again. The app warns when the script is older.
-var SERVER_VERSION = 2;
+// Version 3: optional shared Google Calendar. Todos and appointments marked "in calendar"
+// become events there (kept up to date, removed again), and the app can show the
+// calendar's other events.
+var SERVER_VERSION = 3;
 var MAX_COLLECTIONS = 40;
+var CAL_TAG = 'hmw';            // event tag: id of the app item an event belongs to
+var CAL_OPS_PER_SYNC = 25;      // calendar writes per request (the rest follows with the next sync)
+var CAL_MAX_DAYS = 400;         // longest range the app may read at once
 
 function isCollectionName_(name) { return /^[a-z][a-zA-Z0-9]{0,30}$/.test(name); }
 function collectionsOf_(obj) { return Object.keys(obj || {}).filter(isCollectionName_); }
@@ -49,6 +57,13 @@ function setup() {
   return key;
 }
 
+/** Run once from the editor to allow calendar access (needed for the shared calendar). */
+function authorizeCalendar() {
+  var names = CalendarApp.getAllCalendars().map(function (c) { return c.getName(); });
+  Logger.log('Calendar access OK. Your calendars: ' + names.join(', '));
+  return names;
+}
+
 /** Run from the editor if the key ever leaked: all devices must reconnect with the new key. */
 function resetKey() {
   PropertiesService.getScriptProperties().deleteProperty('SYNC_KEY');
@@ -71,9 +86,12 @@ function handle_(req) {
     switch (req.op) {
       case 'ping': {
         var data = loadData_();
-        return { ok: true, rev: data.rev, items: countItems_(data), folderUrl: getFolder_().getUrl(), version: SERVER_VERSION };
+        return { ok: true, rev: data.rev, items: countItems_(data), folderUrl: getFolder_().getUrl(), version: SERVER_VERSION, calendar: calendarBrief_() };
       }
       case 'sync': return withLock_(function () { return sync_(req); });
+      case 'calendars': return calendars_();
+      case 'setCalendar': return withLock_(function () { return setCalendar_(req); });
+      case 'events': return events_(req);
       case 'upload': return upload_(req);
       case 'download': return download_(req);
       default: return { ok: false, error: 'unknown op' };
@@ -95,11 +113,10 @@ function handle_(req) {
 function sync_(req) {
   var data = loadData_();
   var result = applyChanges_(data, req.changes || {});
-  if (result.accepted > 0) {
-    saveData_(data);
-    result.trash.forEach(trashDoc_);
-  }
-  return { ok: true, version: SERVER_VERSION, rev: data.rev, accepted: result.accepted, changes: changesSince_(data, Number(req.since) || 0) };
+  var cal = calendarSync_(data);
+  if (result.accepted > 0 || (cal && cal.changed)) saveData_(data);
+  if (result.accepted > 0) result.trash.forEach(trashDoc_);
+  return { ok: true, version: SERVER_VERSION, rev: data.rev, accepted: result.accepted, changes: changesSince_(data, Number(req.since) || 0), calendar: publicCal_(cal) };
 }
 
 /** Pure function (unit-tested): merges incoming items into `data`. */
@@ -146,6 +163,168 @@ function countItems_(data) {
     for (var id in store) if (!store[id].deleted) n += 1;
   });
   return n;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared Google Calendar (optional)                                   */
+/* ------------------------------------------------------------------ */
+
+function isDate_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+function isTime_(s) { return /^\d{2}:\d{2}$/.test(String(s || '')); }
+function calId_() { return PropertiesService.getScriptProperties().getProperty('CAL_ID') || ''; }
+
+/**
+ * Pure function (unit-tested): the calendar event an app item should have, or null.
+ * Todos with a due date (until done) and appointments, if marked `cal`.
+ */
+function eventFor_(col, x, items) {
+  if (!x || x.deleted || !x.cal) return null;
+  var c = x.companyId && items.companies ? items.companies[x.companyId] : null;
+  if (c && c.deleted) c = null;
+  var person = null;
+  if (c && x.personId) (c.people || []).forEach(function (p) { if (p && p.id === x.personId) person = p; });
+  var lines = [];
+  if (c) lines.push(c.name);
+  if (person) lines.push(person.name + (person.phone ? ' · ' + person.phone : ''));
+  else if (c && c.phones && c.phones[0]) lines.push(c.phones[0]);
+  if (x.notes) lines.push('', String(x.notes));
+  lines.push('', '— Project HMW');
+  var description = lines.join('\n').replace(/^\n+/, '');
+  if (col === 'todos') {
+    if (x.done || !isDate_(x.due)) return null;
+    return { title: (c ? c.name + ': ' : '') + (x.title || ''), date: x.due, time: isTime_(x.time) ? x.time : '', minutes: 15, location: '', description: description };
+  }
+  if (col === 'entries') {
+    if (x.type !== 'appointment' || !isDate_(x.date)) return null;
+    var minutes = Number(x.durationMin) > 0 ? Number(x.durationMin) : 60;
+    return { title: c ? c.name + (x.title ? ': ' + x.title : '') : (x.title || ''), date: x.date, time: isTime_(x.time) ? x.time : '', minutes: minutes, location: (c && c.address) || '', description: description };
+  }
+  return null;
+}
+
+/** Pure function (unit-tested): events to create/update (want) or delete (want: null). */
+function planCalendar_(data) {
+  var map = (data.calendar && data.calendar.events) || {};
+  var ops = [], seen = {};
+  ['todos', 'entries'].forEach(function (col) {
+    var store = data.items[col] || {};
+    for (var id in store) {
+      var want = eventFor_(col, store[id], data.items);
+      if (!want) continue;
+      seen[id] = true;
+      var h = JSON.stringify(want);
+      if (!map[id] || map[id].h !== h) ops.push({ id: id, want: want, h: h });
+    }
+  });
+  for (var id in map) if (!seen[id]) ops.push({ id: id, want: null });
+  return ops;
+}
+
+/** Brings the calendar in line with the data (at most `limit` writes). Remembers event ids in data.calendar. */
+function applyCalendar_(data, cal, limit) {
+  if (!data.calendar || data.calendar.cal !== cal.getId()) data.calendar = { cal: cal.getId(), events: {} };
+  var map = data.calendar.events, tz = cal.getTimeZone();
+  var ops = planCalendar_(data), i = 0, changed = false, errors = [];
+  for (; i < ops.length && i < limit; i++) {
+    var op = ops[i], cur = map[op.id];
+    try {
+      var ev = cur && cur.e ? cal.getEventById(cur.e) : null;
+      if (!op.want) { if (ev) ev.deleteEvent(); delete map[op.id]; }
+      else { ev = writeEvent_(cal, ev, op.want, tz, op.id); map[op.id] = { e: ev.getId(), h: op.h }; }
+      changed = true;
+    } catch (e) { errors.push(String((e && e.message) || e)); }
+  }
+  return { changed: changed, pending: ops.length - i, errors: errors };
+}
+
+function writeEvent_(cal, ev, w, tz, id) {
+  var start, end;
+  if (w.time) { start = Utilities.parseDate(w.date + ' ' + w.time, tz, 'yyyy-MM-dd HH:mm'); end = new Date(start.getTime() + w.minutes * 60000); }
+  else start = Utilities.parseDate(w.date + ' 12:00', tz, 'yyyy-MM-dd HH:mm'); // noon: the same day in every time zone nearby
+  if (!ev) {
+    ev = w.time ? cal.createEvent(w.title, start, end) : cal.createAllDayEvent(w.title, start);
+    ev.setTag(CAL_TAG, id);
+  } else {
+    ev.setTitle(w.title);
+    if (w.time) ev.setTime(start, end); else ev.setAllDayDate(start);
+  }
+  ev.setDescription(w.description);
+  ev.setLocation(w.location);
+  return ev;
+}
+
+/** Runs during every sync when a calendar is chosen. Never makes the sync itself fail. */
+function calendarSync_(data) {
+  var id = calId_();
+  if (!id) return null;
+  var info = { id: id, name: '', pending: 0, error: '', changed: false };
+  try {
+    var cal = CalendarApp.getCalendarById(id);
+    if (!cal) { info.error = 'calendar not found'; return info; }
+    info.name = cal.getName();
+    var r = applyCalendar_(data, cal, CAL_OPS_PER_SYNC);
+    info.changed = r.changed; info.pending = r.pending; info.error = r.errors[0] || '';
+  } catch (e) { info.error = String((e && e.message) || e); }
+  return info;
+}
+
+function publicCal_(info) { return info ? { id: info.id, name: info.name, pending: info.pending, error: info.error } : null; }
+
+function calendarBrief_() {
+  var id = calId_();
+  if (!id) return null;
+  try { var cal = CalendarApp.getCalendarById(id); return { id: id, name: cal ? cal.getName() : '', error: cal ? '' : 'calendar not found' }; }
+  catch (e) { return { id: id, name: '', error: String((e && e.message) || e) }; }
+}
+
+/** Calendars this Google account can see, to pick the shared one. */
+function calendars_() {
+  var list = CalendarApp.getAllCalendars().map(function (c) {
+    return { id: c.getId(), name: c.getName(), owned: c.isOwnedByMe() };
+  });
+  return { ok: true, current: calId_(), calendars: list };
+}
+
+/** Choose the shared calendar (id '' = stop). Existing app events in another calendar stay there. */
+function setCalendar_(req) {
+  var props = PropertiesService.getScriptProperties();
+  var id = String(req.id || '');
+  if (!id) { props.deleteProperty('CAL_ID'); return { ok: true, calendar: null }; }
+  if (!CalendarApp.getCalendarById(id)) return { ok: false, error: 'calendar not found' };
+  props.setProperty('CAL_ID', id);
+  var data = loadData_();
+  var cal = calendarSync_(data);
+  if (cal && cal.changed) saveData_(data);
+  return { ok: true, version: SERVER_VERSION, calendar: publicCal_(cal) };
+}
+
+/** Events of the shared calendar between two days (inclusive), for the app's calendar page. */
+function events_(req) {
+  var id = calId_();
+  if (!id) return { ok: true, calendar: null, events: [] };
+  if (!isDate_(req.from) || !isDate_(req.to)) return { ok: false, error: 'bad range' };
+  var cal = CalendarApp.getCalendarById(id);
+  if (!cal) return { ok: false, error: 'calendar not found' };
+  var tz = cal.getTimeZone(), scriptTz = Session.getScriptTimeZone();
+  var from = Utilities.parseDate(req.from + ' 00:00', tz, 'yyyy-MM-dd HH:mm');
+  var to = new Date(Utilities.parseDate(req.to + ' 00:00', tz, 'yyyy-MM-dd HH:mm').getTime() + 86400000);
+  if (to - from > CAL_MAX_DAYS * 86400000 || to <= from) return { ok: false, error: 'bad range' };
+  var list = cal.getEvents(from, to).slice(0, 1000).map(function (ev) {
+    var allDay = ev.isAllDayEvent();
+    return {
+      id: ev.getId(), title: ev.getTitle(), allDay: allDay,
+      start: allDay ? Utilities.formatDate(ev.getAllDayStartDate(), scriptTz, 'yyyy-MM-dd') : ev.getStartTime().toISOString(),
+      end: allDay ? Utilities.formatDate(ev.getAllDayEndDate(), scriptTz, 'yyyy-MM-dd') : ev.getEndTime().toISOString(),
+      location: ev.getLocation() || '', description: String(ev.getDescription() || '').slice(0, 1000),
+      item: ev.getTag(CAL_TAG) || '', url: eventUrl_(ev.getId(), id),
+    };
+  });
+  return { ok: true, calendar: { id: id, name: cal.getName() }, events: list };
+}
+
+function eventUrl_(eventId, calId) {
+  var eid = Utilities.base64EncodeWebSafe(String(eventId).split('@')[0] + ' ' + calId).replace(/=+$/, '');
+  return 'https://calendar.google.com/calendar/event?eid=' + eid;
 }
 
 /* ------------------------------------------------------------------ */
