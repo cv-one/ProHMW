@@ -15,9 +15,9 @@ const log = globalThis.console?.log ? (...a) => console.log(...a) : (...a) => pr
 
 const modules = [
   'emitter', 'utils', 'db', 'prefs', 'model', 'store', 'i18n', 'router', 'ui', 'icons', 'sync',
-  'components/common', 'components/forms', 'components/layout', 'components/palette',
+  'components/common', 'components/tags', 'components/forms', 'components/layout', 'components/palette',
   'views/home', 'views/trade', 'views/company', 'views/waiting', 'views/todos',
-  'views/contacts', 'views/docs', 'views/notes', 'views/settings', 'views/more',
+  'views/contacts', 'views/docs', 'views/links', 'views/general', 'views/notes', 'views/settings', 'views/more',
 ];
 let bad = 0;
 for (const m of modules) {

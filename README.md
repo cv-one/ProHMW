@@ -24,6 +24,9 @@ offers, orders), what we're still **waiting for**, todos for both of us, contact
 | Todos | Quick add, assign to me / partner / both, due dates grouped (overdue, today, next 7 days …), share |
 | Contacts | People (property management, architect …) plus all companies, A–Z, searchable |
 | Documents | Upload once (drag & drop on the Mac), link to a trade or company, **tags** (filter by tag; group by trade, tag or file type), open anywhere |
+| General | Everything about the flat that isn't the renovation: property management, insurance, energy & internet, authorities, bank … with contract/policy numbers (tap to copy) and their own documents |
+| Links | Useful websites with tags, tag filter, sorting (A–Z, newest, website) and grouping (tag, trade) |
+| Tags | Select several documents or links and tag them at once; rename or delete a tag everywhere |
 | Notes | Free text with autosave, optionally per trade, pin important ones |
 | Share | Any todo, note, entry or company: e-mail it to your partner, use Android's share menu (WhatsApp, Gmail …), or copy it |
 | Phone/e-mail finder | Paste a company's contact page and the app picks out the phone numbers and e-mail addresses |
@@ -108,6 +111,8 @@ scripts/test.sh         runs the tests (Node, or macOS' built-in JavaScriptCore)
 
 ## Common changes
 
+- **New kind of data (collection):** add it to `COLLECTIONS` in `js/store.js`. The sync script
+  (version 2 and later) accepts any collection name, so `server/Code.gs` needs no change.
 - **New text:** add a key to `js/i18n.js` with both languages: `'my.key': ['English', 'Deutsch']`.
   The tests fail if a key is missing or unused.
 - **New log entry type:** add it to `ENTRY_TYPES` in `js/model.js`, plus `entry.<id>` and

@@ -175,6 +175,35 @@ await test('a new device joining reuses the shared default trades', async () => 
   eq(store.get('companies', comp.id).tradeIds, [bathA.id], 'company now points to the shared trade');
 });
 
+await test('links sync; an old script (v1) is detected and links follow after its update', async () => {
+  // Simulate the old script: it reports no version and ignores collections it doesn't know.
+  const OLD = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'settings'];
+  const oldScript = (body) => {
+    const changes = Object.fromEntries(Object.entries(body.changes || {}).filter(([c]) => OLD.includes(c)));
+    const res = viaPost({ ...body, changes });
+    delete res.version;
+    return res;
+  };
+  sync.setTransport(async (url, body) => oldScript(body));
+  const link = store.create('links', { title: 'Fliesen', url: 'https://fliesen.at', tags: ['Shop'] });
+  await sync.syncNow();
+  eq(sync.sync.outdated, true, 'outdated detected');
+  ok(!(server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes.links || []).length, 'old script dropped the link');
+  // The user updates the script: the next sync sends everything once.
+  sync.setTransport(async (url, body) => viaPost(body));
+  await sync.syncNow();
+  eq(sync.sync.outdated, false);
+  eq(server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes.links.map((l) => l.id), [link.id], 'link arrived');
+  eq(server({ op: 'ping', key: KEY }).version, 2);
+});
+
+await test('server: unknown collection names are accepted, bad ones ignored', () => {
+  const data = { rev: 0, items: {} };
+  const r = gas.applyChanges_(data, { recipes: [{ id: 'r1', updatedAt: '2026-01-01T00:00:00Z' }], __proto__x: [{ id: 'x', updatedAt: '2026-01-01T00:00:00Z' }], 'Bad-Name': [{ id: 'y', updatedAt: '2026-01-01T00:00:00Z' }] });
+  eq([r.accepted, Object.keys(data.items)], [1, ['recipes']]);
+  eq(Object.keys(gas.changesSince_(data, 0)), ['recipes']);
+});
+
 await test('wrong key gives a clear error and keeps the device usable', async () => {
   let msg = '';
   try { await sync.connect(URL_, 'nope'); } catch (e) { msg = sync.errorText(e); }

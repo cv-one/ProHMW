@@ -7,7 +7,7 @@ import { setPrefs, resolvedTheme } from '../prefs.js';
 import { go } from '../router.js';
 import { setPalette } from '../ui.js';
 import { matches, cx, download, todayStr } from '../utils.js';
-import { editCompany, editTodo, editContact, editTrade } from './forms.js';
+import { editCompany, editTodo, editContact, editTrade, editLink } from './forms.js';
 
 function buildItems() {
   const cmd = (label, icon, run) => ({ kind: t('palette.command'), label, icon, run });
@@ -18,19 +18,24 @@ function buildItems() {
     cmd(t('notes.new'), 'plus', () => { const n = store.create('notes', { title: '', body: '', tradeId: null, pinned: false }); go('/note/' + n.id); }),
     cmd(t('contact.new'), 'plus', () => editContact(null)),
     cmd(t('trade.new'), 'plus', () => editTrade(null)),
+    cmd(t('links.new'), 'plus', () => editLink(null)),
+    cmd(t('general.new'), 'plus', () => editContact(null, { category: 'management' })),
     cmd(t('palette.toggleTheme'), 'moon', () => setPrefs({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' })),
     cmd(t('palette.switchLang'), 'globe', () => setLang(lang() === 'de' ? 'en' : 'de')),
     cmd(t('settings.export'), 'download', () => download(`project-hmw-${todayStr()}.json`, store.exportData(), 'application/json')),
     nav(t('nav.home'), 'home', '/home', t('palette.view')),
     nav(t('nav.waiting'), 'clock', '/waiting', t('palette.view')),
     nav(t('nav.todos'), 'todos', '/todos', t('palette.view')),
+    nav(t('nav.general'), 'key', '/general', t('palette.view')),
     nav(t('nav.contacts'), 'contacts', '/contacts', t('palette.view')),
     nav(t('nav.docs'), 'docs', '/docs', t('palette.view')),
+    nav(t('nav.links'), 'link', '/links', t('palette.view')),
     nav(t('nav.notes'), 'notes', '/notes', t('palette.view')),
     nav(t('nav.settings'), 'settings', '/settings', t('palette.view')),
     ...store.tradesSorted().map((x) => nav(x.name, x.icon, '/trade/' + x.id, t('common.trade'), x.color)),
     ...store.list('companies').map((x) => ({ ...nav(x.name, 'building', '/company/' + x.id, t('common.company')), extra: [x.contactPerson, ...(x.phones || []), ...(x.emails || [])].join(' ') })),
-    ...store.list('contacts').map((x) => ({ kind: t('common.contact'), label: x.name, icon: 'user', extra: [x.role, x.org, x.phone, x.email].join(' '), run: () => editContact(x.id) })),
+    ...store.list('contacts').map((x) => ({ kind: x.category ? t('gcat.' + x.category) : t('common.contact'), label: x.name, icon: x.category ? 'key' : 'user', extra: [x.role, x.org, x.person, x.number, x.phone, x.email].join(' '), run: () => editContact(x.id) })),
+    ...store.list('links').map((x) => ({ kind: t('common.link'), label: x.title || x.url, icon: 'link', extra: [x.url, ...(x.tags || [])].join(' '), run: () => window.open(x.url, '_blank', 'noopener') })),
     ...store.list('notes').map((x) => nav(x.title || t('notes.untitled'), 'note', '/note/' + x.id, t('common.note'))),
     ...store.openTodos().map((x) => ({ kind: t('common.todo'), label: x.title, icon: 'todos', run: () => editTodo(x.id) })),
   ];

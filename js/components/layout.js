@@ -23,6 +23,8 @@ export function routeInfo(path) {
     case 'todos': return { label: t('nav.todos'), icon: 'todos' };
     case 'contacts': return { label: t('nav.contacts'), icon: 'contacts' };
     case 'docs': return { label: t('nav.docs'), icon: 'docs' };
+    case 'general': return { label: t('nav.general'), icon: 'key' };
+    case 'links': return { label: t('nav.links'), icon: 'link' };
     case 'notes': return { label: t('nav.notes'), icon: 'notes' };
     case 'settings': return { label: t('nav.settings'), icon: 'settings' };
     default: return null;
@@ -34,8 +36,10 @@ const ACTIVITIES = [
   { id: 'explorer', icon: 'explorer' },
   { id: 'waiting', icon: 'clock', path: '/waiting' },
   { id: 'todos', icon: 'todos', path: '/todos' },
+  { id: 'general', icon: 'key', path: '/general' },
   { id: 'contacts', icon: 'contacts', path: '/contacts' },
   { id: 'docs', icon: 'docs', path: '/docs' },
+  { id: 'links', icon: 'link', path: '/links' },
   { id: 'notes', icon: 'notes', path: '/notes' },
 ];
 
@@ -217,7 +221,7 @@ export function MobileNav({ route }) {
     { id: 'todos', icon: 'todos', path: '/todos' },
     { id: 'more', icon: 'more', path: '/more' },
   ];
-  const moreActive = ['contacts', 'docs', 'notes', 'settings', 'more'].includes(active);
+  const moreActive = ['general', 'contacts', 'docs', 'links', 'notes', 'settings', 'more'].includes(active);
   return html`<nav class="mobile-nav">
     ${items.map((it) => {
       const n = it.id === 'more' && sync.state === 'error' ? '!' : badgeFor(it.id);

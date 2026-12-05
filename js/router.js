@@ -22,7 +22,7 @@ export const DETAIL_VIEWS = new Set(['trade', 'company', 'note']);
 /** Which activity-bar icon a view belongs to. */
 export const ACTIVITY_OF = {
   home: 'home', explorer: 'explorer', trade: 'explorer', company: 'explorer',
-  waiting: 'waiting', todos: 'todos', contacts: 'contacts', docs: 'docs',
+  waiting: 'waiting', todos: 'todos', contacts: 'contacts', docs: 'docs', general: 'general', links: 'links',
   notes: 'notes', note: 'notes', settings: 'settings', more: 'more',
 };
 

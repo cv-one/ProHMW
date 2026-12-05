@@ -13,7 +13,7 @@ import { kvGet, kvSet, fileSet, fileDel, fileClear } from './db.js';
 import { nextCompanyStatus, entryType } from './model.js';
 
 export const SCHEMA = 1;
-export const COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents'];
+export const COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'links'];
 
 export const emptyState = () => ({
   schema: SCHEMA,
@@ -103,6 +103,21 @@ export function create(col, data) {
   const item = { id: uid(), createdAt: now, ...data, updatedAt: now };
   commit({ ...state, [col]: { ...state[col], [item.id]: item } });
   return item;
+}
+
+/** Change several items of one collection in one go. `fn(item)` returns the patch (or null to skip). */
+export function updateMany(col, ids, fn) {
+  let items = null, n = 0;
+  for (const id of ids) {
+    const cur = state[col][id];
+    const patch = cur && !cur.deleted && fn(cur);
+    if (!patch) continue;
+    items = items || { ...state[col] };
+    items[id] = { ...cur, ...patch, updatedAt: stamp(cur.updatedAt) };
+    n++;
+  }
+  if (items) commit({ ...state, [col]: items });
+  return n;
 }
 
 export function update(col, id, patch) {
@@ -283,7 +298,7 @@ export async function addDocument(file, links = {}) {
   const doc = create('documents', {
     name: file.name || 'file', mime: file.type || '', size: file.size || 0,
     tradeId: links.tradeId || null, companyId: links.companyId || null, entryId: links.entryId || null,
-    tags: normalizeTags(links.tags, docTags().map((x) => x.tag)), notes: '',
+    contactId: links.contactId || null, tags: normalizeTags(links.tags, tagNames('documents')), notes: '',
   });
   await fileSet(doc.id, file);
   return doc;
@@ -308,33 +323,61 @@ export function normalizeTags(tags, known = []) {
 
 /* ---------------- queries ---------------- */
 
-/** All document tags with how often they're used, most used first. */
-export function docTags() {
+/** Tags of a collection ('documents', 'links') with how often they're used, most used first. */
+export function tagCounts(col) {
   const counts = new Map();
-  for (const d of list('documents')) for (const tag of d.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+  for (const x of list(col)) for (const tag of x.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
+export const tagNames = (col) => tagCounts(col).map((x) => x.tag);
+
+/** Bulk edit: add `add` and take away `drop` on the items `ids`. */
+export function retag(col, ids, add = [], drop = []) {
+  const known = tagNames(col);
+  const gone = new Set(drop.map(fold));
+  return updateMany(col, ids, (x) => {
+    const before = x.tags || [];
+    const tags = normalizeTags([...before.filter((tag) => !gone.has(fold(tag))), ...add], known);
+    return JSON.stringify(tags) === JSON.stringify(before) ? null : { tags };
+  });
+}
+
+/** Rename a tag everywhere in a collection. Renaming to an existing tag merges the two. */
+export function renameTag(col, from, to) {
+  const target = normalizeTags([to])[0];
+  if (!target) return 0;
+  const known = tagNames(col).filter((x) => x !== from);
+  return updateMany(col, list(col).filter((x) => (x.tags || []).includes(from)).map((x) => x.id),
+    (x) => ({ tags: normalizeTags(x.tags.map((tag) => (tag === from ? target : tag)), known) }));
+}
+
+export const deleteTag = (col, tag) => retag(col, list(col).filter((x) => (x.tags || []).includes(tag)).map((x) => x.id), [], [tag]);
 
 export const DOC_KINDS = ['pdf', 'image', 'office', 'other'];
 
 /**
- * Groups documents for the documents page. `by`: 'none' | 'trade' | 'tag' | 'type'.
- * Returns [{ key, docs }]; key null = "no trade" / "no tag". With 'tag', a document
- * with several tags appears in each of their groups.
+ * Groups documents or links for display. `by`: 'none' | 'trade' | 'tag' | 'type'.
+ * Returns [{ key, items }]; key null = "no trade" / "no tag". With 'tag', an item with
+ * several tags appears in each of their groups.
  */
-export function groupDocuments(docs, by) {
+export function groupItems(items, by) {
   const groups = (keys, test, rest) => [
-    ...keys.map((key) => ({ key, docs: docs.filter((d) => test(d, key)) })),
-    ...(rest ? [{ key: null, docs: docs.filter(rest) }] : []),
-  ].filter((g) => g.docs.length);
-  if (by === 'trade') return groups(tradesSorted().map((tr) => tr.id), (d, id) => d.tradeId === id, (d) => !get('trades', d.tradeId));
+    ...keys.map((key) => ({ key, items: items.filter((x) => test(x, key)) })),
+    ...(rest ? [{ key: null, items: items.filter(rest) }] : []),
+  ].filter((g) => g.items.length);
+  if (by === 'trade') return groups(tradesSorted().map((tr) => tr.id), (x, id) => x.tradeId === id, (x) => !get('trades', x.tradeId));
   if (by === 'tag') {
-    const tags = [...new Set(docs.flatMap((d) => d.tags || []))].sort((a, b) => a.localeCompare(b));
-    return groups(tags, (d, tag) => (d.tags || []).includes(tag), (d) => !(d.tags || []).length);
+    const tags = [...new Set(items.flatMap((x) => x.tags || []))].sort((a, b) => a.localeCompare(b));
+    return groups(tags, (x, tag) => (x.tags || []).includes(tag), (x) => !(x.tags || []).length);
   }
-  if (by === 'type') return groups(DOC_KINDS, (d, kind) => docKind(d) === kind);
-  return docs.length ? [{ key: 'all', docs }] : [];
+  if (by === 'type') return groups(DOC_KINDS, (x, kind) => docKind(x) === kind);
+  return items.length ? [{ key: 'all', items }] : [];
 }
+
+/* ---------------- general (contacts with a category) ---------------- */
+
+export const generalContacts = () => list('contacts').filter((c) => c.category);
+export const docsOfContact = (contactId) => list('documents').filter((d) => d.contactId === contactId);
 
 export const tradesSorted = () => list('trades').sort(byKey((t) => t.order ?? 999));
 

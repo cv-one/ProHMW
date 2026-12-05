@@ -7,12 +7,16 @@ self.HMW_RELEASES = [
     version: '0.3.0',
     date: '2026-12-05',
     en: [
-      'Documents: tags (e.g. Offer, Invoice, Floor plan) with suggestions',
-      'Filter documents by tag and group them by trade, tag or file type',
+      'New "General" page: property management, insurance, energy & internet, authorities, bank … with contract numbers and their documents',
+      'New "Links" page: collect useful websites with tags, filter, sorting and grouping',
+      'Documents: tags with suggestions, filter by tag, group by trade, tag or file type',
+      'Tag several documents or links at once; rename or delete a tag everywhere',
     ],
     de: [
-      'Dokumente: Tags (z. B. Angebot, Rechnung, Grundriss) mit Vorschlägen',
-      'Dokumente nach Tag filtern und nach Gewerk, Tag oder Dateityp gruppieren',
+      'Neue Seite „Allgemein“: Hausverwaltung, Versicherungen, Energie & Internet, Behörden, Bank … mit Vertragsnummern und zugehörigen Dokumenten',
+      'Neue Seite „Links“: nützliche Webseiten sammeln, mit Tags, Filter, Sortierung und Gruppierung',
+      'Dokumente: Tags mit Vorschlägen, Filter nach Tag, Gruppierung nach Gewerk, Tag oder Dateityp',
+      'Mehrere Dokumente oder Links auf einmal taggen; Tags überall umbenennen oder löschen',
     ],
   },
   {

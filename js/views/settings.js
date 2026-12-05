@@ -18,11 +18,12 @@ function SyncSection() {
   const [err, setErr] = useState('');
   const s = store.getState().settings;
 
+  const copyScript = async () => {
+    try { const code = await (await fetch('server/Code.gs', { cache: 'no-cache' })).text(); toast((await copyText(code)) ? t('sync.scriptCopied') : t('common.error')); }
+    catch { toast(t('common.error')); }
+  };
+
   if (!sync.isConnected()) {
-    const copyScript = async () => {
-      try { const code = await (await fetch('server/Code.gs', { cache: 'no-cache' })).text(); toast((await copyText(code)) ? t('sync.scriptCopied') : t('common.error')); }
-      catch { toast(t('common.error')); }
-    };
     const connect = async (e) => {
       e.preventDefault(); setBusy(true); setErr('');
       try { await sync.connect(url, key); toast(t('sync.connected')); }
@@ -62,6 +63,18 @@ function SyncSection() {
         ${st === 'error' && html`<div class="error-msg">${sync.errorText(sync.sync.error)}</div>`}
       </div>
     </div>
+    ${sync.sync.outdated && html`<div class="card warn-card" style="margin-top:12px">
+      <${Icon} name="alert" size=${16} />
+      <div>
+        <strong>${t('sync.outdatedTitle')}</strong>
+        <p class="small">${t('sync.outdatedText')}</p>
+        <ol class="sync-steps small">
+          <li>${t('sync.outdatedStep1')} <${Btn} small icon="copy" label=${t('sync.copyScript')} onClick=${copyScript} /></li>
+          <li>${t('sync.outdatedStep2')}</li>
+          <li>${t('sync.outdatedStep3')}</li>
+        </ol>
+      </div>
+    </div>`}
     <div class="button-row" style="margin-top:12px">
       <${Btn} icon="refresh" label=${t('sync.syncNow')} onClick=${() => sync.syncNow()} disabled=${st === 'syncing'} />
       ${sync.sync.folderUrl && html`<${Btn} icon="external" label=${t('sync.openFolder')} href=${sync.sync.folderUrl} target="_blank" />`}

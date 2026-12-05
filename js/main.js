@@ -19,6 +19,8 @@ import { WaitingView } from './views/waiting.js';
 import { TodosView } from './views/todos.js';
 import { ContactsView } from './views/contacts.js';
 import { DocsView } from './views/docs.js';
+import { GeneralView } from './views/general.js';
+import { LinksView } from './views/links.js';
 import { NotesView, NoteView } from './views/notes.js';
 import { SettingsView } from './views/settings.js';
 import { ExplorerPage, MoreView } from './views/more.js';
@@ -31,6 +33,8 @@ function View({ route }) {
     case 'todos': return html`<${TodosView} />`;
     case 'contacts': return html`<${ContactsView} />`;
     case 'docs': return html`<${DocsView} />`;
+    case 'general': return html`<${GeneralView} />`;
+    case 'links': return html`<${LinksView} />`;
     case 'notes': return html`<${NotesView} />`;
     case 'note': return html`<${NoteView} id=${route.id} />`;
     case 'settings': return html`<${SettingsView} />`;

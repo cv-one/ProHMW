@@ -12,6 +12,8 @@ const defaults = {
   sections: {},        // explorer sections collapsed state
   todoFilter: 'open',
   docsGroup: 'none',   // documents page: 'none' | 'trade' | 'tag' | 'type'
+  linksSort: 'name',   // links page: 'name' | 'new' | 'site'
+  linksGroup: 'none',  // links page: 'none' | 'tag' | 'trade'
 };
 
 let prefs = { ...defaults };

@@ -19,8 +19,15 @@ var DOCS_FOLDER_NAME = 'Documents';
 var DATA_FILE_NAME = 'hmw-data.json';
 var BACKUP_PREFIX = 'hmw-backup-';
 var BACKUPS_TO_KEEP = 14;
-var COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'settings'];
+var COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'links', 'settings'];
 var MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+// Version 2: accepts any collection name, so new kinds of data in the app (like `links`)
+// sync without changing this script again. The app warns when the script is older.
+var SERVER_VERSION = 2;
+var MAX_COLLECTIONS = 40;
+
+function isCollectionName_(name) { return /^[a-z][a-zA-Z0-9]{0,30}$/.test(name); }
+function collectionsOf_(obj) { return Object.keys(obj || {}).filter(isCollectionName_); }
 
 /* ------------------------------------------------------------------ */
 /* Setup & entry points                                                */
@@ -64,7 +71,7 @@ function handle_(req) {
     switch (req.op) {
       case 'ping': {
         var data = loadData_();
-        return { ok: true, rev: data.rev, items: countItems_(data), folderUrl: getFolder_().getUrl(), version: 1 };
+        return { ok: true, rev: data.rev, items: countItems_(data), folderUrl: getFolder_().getUrl(), version: SERVER_VERSION };
       }
       case 'sync': return withLock_(function () { return sync_(req); });
       case 'upload': return upload_(req);
@@ -92,15 +99,16 @@ function sync_(req) {
     saveData_(data);
     result.trash.forEach(trashDoc_);
   }
-  return { ok: true, rev: data.rev, accepted: result.accepted, changes: changesSince_(data, Number(req.since) || 0) };
+  return { ok: true, version: SERVER_VERSION, rev: data.rev, accepted: result.accepted, changes: changesSince_(data, Number(req.since) || 0) };
 }
 
 /** Pure function (unit-tested): merges incoming items into `data`. */
 function applyChanges_(data, changes) {
   var accepted = 0, trash = [];
-  COLLECTIONS.forEach(function (col) {
+  collectionsOf_(changes).forEach(function (col) {
     var list = changes[col];
     if (!Array.isArray(list)) return;
+    if (!data.items[col] && collectionsOf_(data.items).length >= MAX_COLLECTIONS) return;
     var store = data.items[col] || (data.items[col] = {});
     list.forEach(function (item) {
       if (!item || typeof item.id !== 'string' || !item.id || item.id.length > 64) return;
@@ -122,7 +130,7 @@ function applyChanges_(data, changes) {
 /** Pure function (unit-tested): all items stored after revision `since`. */
 function changesSince_(data, since) {
   var out = {};
-  COLLECTIONS.forEach(function (col) {
+  collectionsOf_(data.items).forEach(function (col) {
     var store = data.items[col] || {};
     var list = [];
     for (var id in store) if ((store[id]._rev || 0) > since) list.push(store[id]);
@@ -133,7 +141,7 @@ function changesSince_(data, since) {
 
 function countItems_(data) {
   var n = 0;
-  COLLECTIONS.forEach(function (col) {
+  collectionsOf_(data.items).forEach(function (col) {
     var store = data.items[col] || {};
     for (var id in store) if (!store[id].deleted) n += 1;
   });

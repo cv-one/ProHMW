@@ -40,3 +40,16 @@ export const DEFAULT_TRADES = [
 ];
 
 export const ASSIGNEES = ['me', 'partner', 'both'];
+
+/** Categories of the "General" page: everything about the flat that isn't the renovation. */
+export const CONTACT_CATEGORIES = [
+  { id: 'management', icon: 'building' },  // property management, owners' association
+  { id: 'insurance', icon: 'shield' },     // home, legal, liability insurance
+  { id: 'utilities', icon: 'bolt' },       // electricity, gas, water, internet
+  { id: 'authority', icon: 'pin' },        // municipality, tax office, land register
+  { id: 'finance', icon: 'euro' },         // bank, loan, notary
+  { id: 'services', icon: 'tools' },       // chimney sweep, caretaker, cleaning
+  { id: 'neighbours', icon: 'user' },
+  { id: 'other', icon: 'box' },
+];
+export const contactCategory = (id) => CONTACT_CATEGORIES.find((c) => c.id === id) || null;

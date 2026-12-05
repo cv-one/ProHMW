@@ -6,9 +6,10 @@ import { t, personName } from '../i18n.js';
 import * as store from '../store.js';
 import { openModal, toast } from '../ui.js';
 import { go } from '../router.js';
-import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRADE_COLORS, ASSIGNEES } from '../model.js';
-import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, fold } from '../utils.js';
+import { ENTRY_TYPES, entryType, COMPANY_STATUS, TRADE_STATUS, TRADE_ICONS, TRADE_COLORS, ASSIGNEES, CONTACT_CATEGORIES } from '../model.js';
+import { todayStr, addDays, splitList, extractContacts, normalizeUrl, parseAmount, cx, fileSize, pickFiles, hostOf } from '../utils.js';
 import { Dialog, Btn, Field, confirmDialog, Segmented } from './common.js';
+import { TagInput, withDraft, tagSuggestions } from './tags.js';
 
 const val = (setF, f, k) => ({ value: f[k] ?? '', onInput: (e) => setF({ ...f, [k]: e.target.value }) });
 
@@ -32,6 +33,18 @@ function CompanySelect({ value, onChange, tradeId }) {
   return html`<select value=${value || ''} onChange=${(e) => onChange(e.target.value || null)}>
     <option value="">${t('common.none')}</option>
     ${list.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+  </select>`;
+}
+
+/** Entries of the "General" page (contacts with a category), grouped by category. */
+function GeneralSelect({ value, onChange }) {
+  const all = store.generalContacts().sort((a, b) => a.name.localeCompare(b.name));
+  return html`<select value=${value || ''} onChange=${(e) => onChange(e.target.value || null)}>
+    <option value="">${t('common.none')}</option>
+    ${CONTACT_CATEGORIES.map((c) => {
+      const items = all.filter((x) => x.category === c.id);
+      return items.length > 0 && html`<optgroup label=${t('gcat.' + c.id)}>${items.map((x) => html`<option value=${x.id}>${x.name}</option>`)}</optgroup>`;
+    })}
   </select>`;
 }
 
@@ -257,22 +270,37 @@ export const editContact = (id, defaults = {}) =>
   openModal((close) => html`<${ContactForm} contact=${id && store.get('contacts', id)} defaults=${defaults} close=${close} />`);
 
 function ContactForm({ contact, defaults, close }) {
-  const [f, setF] = useState(() => contact ? { ...contact } : { name: '', role: '', org: '', phone: '', email: '', address: '', notes: '', ...defaults });
+  const blank = { name: '', category: '', role: '', org: '', person: '', number: '', phone: '', email: '', website: '', address: '', notes: '' };
+  const [f, setF] = useState(() => ({ ...blank, ...(contact || defaults) }));
+  const general = !!f.category;
   const save = (e) => {
     e.preventDefault();
     if (!f.name.trim()) return;
-    const data = { name: f.name.trim(), role: f.role.trim(), org: f.org.trim(), phone: f.phone.trim(), email: f.email.trim().toLowerCase(), address: f.address.trim(), notes: f.notes };
+    const data = {
+      name: f.name.trim(), category: f.category || '', role: f.role.trim(), org: f.org.trim(), person: f.person.trim(), number: f.number.trim(),
+      phone: f.phone.trim(), email: f.email.trim().toLowerCase(), website: f.website.trim(), address: f.address.trim(), notes: f.notes,
+    };
     close(contact ? store.update('contacts', contact.id, data) : store.create('contacts', data));
   };
   const del = async () => { close(); if (await confirmDialog(t('contact.confirmDelete', { name: contact.name }))) store.remove('contacts', contact.id); };
   return html`<form onSubmit=${save}>
     <${Dialog} title=${contact ? t('contact.edit') : t('contact.new')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${contact && del} />`}>
       <div class="form-grid">
-        <${Field} label=${t('contact.name')} class="span2"><input required autofocus ...${val(setF, f, 'name')} /><//>
-        <${Field} label=${t('contact.role')}><input placeholder=${t('contact.rolePh')} ...${val(setF, f, 'role')} /><//>
-        <${Field} label=${t('contact.org')}><input ...${val(setF, f, 'org')} /><//>
+        <${Field} label=${general ? t('general.name') : t('contact.name')} class="span2"><input required autofocus placeholder=${general ? t('general.namePh') : ''} ...${val(setF, f, 'name')} /><//>
+        <${Field} label=${t('general.category')} class="span2" hint=${t('general.categoryHint')}>
+          <select value=${f.category || ''} onChange=${(e) => setF({ ...f, category: e.target.value })}>
+            <option value="">${t('general.noCategory')}</option>
+            ${CONTACT_CATEGORIES.map((c) => html`<option value=${c.id}>${t('gcat.' + c.id)}</option>`)}
+          </select>
+        <//>
+        ${general && html`<${Field} label=${t('general.number')} class="span2"><input placeholder=${t('general.numberPh')} ...${val(setF, f, 'number')} /><//>`}
+        ${general
+          ? html`<${Field} label=${t('general.person')} class="span2"><input ...${val(setF, f, 'person')} /><//>`
+          : html`<${Field} label=${t('contact.role')}><input placeholder=${t('contact.rolePh')} ...${val(setF, f, 'role')} /><//>
+                 <${Field} label=${t('contact.org')}><input ...${val(setF, f, 'org')} /><//>`}
         <${Field} label=${t('contact.phone')}><input type="tel" ...${val(setF, f, 'phone')} /><//>
         <${Field} label=${t('contact.email')}><input type="email" ...${val(setF, f, 'email')} /><//>
+        <${Field} label=${t('company.website')} class="span2"><input inputmode="url" placeholder="www.…" ...${val(setF, f, 'website')} /><//>
         <${Field} label=${t('company.address')} class="span2"><input ...${val(setF, f, 'address')} /><//>
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
       </div>
@@ -335,11 +363,13 @@ export const editDocument = (id) =>
 function DocForm({ doc, close }) {
   const [f, setF] = useState({ ...doc, tags: doc.tags || [] });
   const [draft, setDraft] = useState('');
-  const known = store.docTags().map((x) => x.tag);
+  const known = store.tagNames('documents');
   const save = (e) => {
     e.preventDefault();
-    const tags = store.normalizeTags([...f.tags, ...draft.split(',')], known);
-    close(store.update('documents', doc.id, { name: f.name.trim() || doc.name, tradeId: f.tradeId || null, companyId: f.companyId || null, tags, notes: f.notes || '' }));
+    close(store.update('documents', doc.id, {
+      name: f.name.trim() || doc.name, tradeId: f.tradeId || null, companyId: f.companyId || null,
+      contactId: f.contactId || null, tags: withDraft(f.tags, draft, known), notes: f.notes || '',
+    }));
   };
   const del = async () => { close(); if (await confirmDialog(t('docs.confirmDelete', { name: doc.name }))) { store.remove('documents', doc.id); toast(t('common.deleted')); } };
   return html`<form onSubmit=${save}>
@@ -348,8 +378,11 @@ function DocForm({ doc, close }) {
         <${Field} label=${t('docs.name')} class="span2"><input required ...${val(setF, f, 'name')} /><//>
         <${Field} label=${t('common.trade')}><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v })} /><//>
         <${Field} label=${t('common.company')}><${CompanySelect} value=${f.companyId} onChange=${(v) => setF({ ...f, companyId: v })} /><//>
-        <${Field} label=${t('docs.tags')} class="span2" group hint=${t('docs.tagsHint')}>
-          <${TagInput} value=${f.tags} onChange=${(tags) => setF({ ...f, tags })} draft=${draft} setDraft=${setDraft} known=${known} />
+        ${(store.generalContacts().length > 0 || f.contactId) && html`<${Field} label=${t('docs.general')} class="span2" hint=${t('docs.generalHint')}>
+          <${GeneralSelect} value=${f.contactId} onChange=${(v) => setF({ ...f, contactId: v })} />
+        <//>`}
+        <${Field} label=${t('tags.label')} class="span2" group hint=${t('tags.hint')}>
+          <${TagInput} value=${f.tags} onChange=${(tags) => setF({ ...f, tags })} draft=${draft} setDraft=${setDraft} known=${known} suggestions=${tagSuggestions('documents')} />
         <//>
         <${Field} label=${t('common.notes')} class="span2"><textarea rows="2" ...${val(setF, f, 'notes')}></textarea><//>
       </div>
@@ -357,30 +390,36 @@ function DocForm({ doc, close }) {
   </form>`;
 }
 
-/** Tags as removable chips plus a text field. Enter or comma adds; suggestions below. */
-function TagInput({ value, onChange, draft, setDraft, known }) {
-  const add = (parts) => { onChange(store.normalizeTags([...value, ...parts], known)); setDraft(''); };
-  const has = new Set(value.map(fold));
-  const pool = [...known, ...t('docs.tagSuggestions').split(',')];
-  const suggestions = store.normalizeTags(pool).filter((x) => !has.has(fold(x)) && fold(x).includes(fold(draft).trim())).slice(0, 12);
-  const onInput = (e) => {
-    const text = e.target.value;
-    // A comma finishes a tag (Android keyboards don't report it as a key press).
-    if (text.includes(',')) { const parts = text.split(','); add(parts.slice(0, -1)); setDraft(parts[parts.length - 1]); } else setDraft(text);
+/* ------------------------------------------------------------------ */
+/* Link                                                                */
+/* ------------------------------------------------------------------ */
+
+export const editLink = (id, defaults = {}) =>
+  openModal((close) => html`<${LinkForm} link=${id && store.get('links', id)} defaults=${defaults} close=${close} />`);
+
+function LinkForm({ link, defaults, close }) {
+  const [f, setF] = useState(() => ({ url: '', title: '', tradeId: null, notes: '', tags: [], ...(link || defaults) }));
+  const [draft, setDraft] = useState('');
+  const known = store.tagNames('links');
+  const save = (e) => {
+    e.preventDefault();
+    const url = normalizeUrl(f.url.trim());
+    if (!url) return;
+    const data = { url, title: f.title.trim(), tradeId: f.tradeId || null, notes: f.notes || '', tags: withDraft(f.tags || [], draft, known) };
+    close(link ? store.update('links', link.id, data) : store.create('links', data));
   };
-  const onKeyDown = (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); if (draft.trim()) add([draft]); }
-    else if (e.key === 'Backspace' && !draft && value.length) onChange(value.slice(0, -1));
-  };
-  return html`<div class="tag-field">
-    <div class="tag-input">
-      ${value.map((tag) => html`<span class="chip tag on" key=${tag}>#${tag}
-        <button type="button" class="chip-x" title=${t('docs.removeTag', { tag })} onClick=${() => onChange(value.filter((x) => x !== tag))}><${Icon} name="x" size=${11} /></button>
-      </span>`)}
-      <input value=${draft} onInput=${onInput} onKeyDown=${onKeyDown} placeholder=${value.length ? '' : t('docs.tagsPh')} enterkeyhint="done" autocapitalize="sentences" />
-    </div>
-    ${suggestions.length > 0 && html`<div class="chip-select">
-      ${suggestions.map((tag) => html`<button type="button" class="chip" key=${tag} onClick=${() => add([tag])}><${Icon} name="plus" size=${11} />${tag}</button>`)}
-    </div>`}
-  </div>`;
+  const del = async () => { close(); if (await confirmDialog(t('links.confirmDelete', { name: link.title || hostOf(link.url) }))) { store.remove('links', link.id); toast(t('common.deleted')); } };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${link ? t('links.edit') : t('links.new')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} onDelete=${link && del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('links.url')} class="span2"><input required autofocus=${!link} inputmode="url" autocapitalize="off" placeholder="https://…" ...${val(setF, f, 'url')} /><//>
+        <${Field} label=${t('links.title')} class="span2"><input placeholder=${hostOf(f.url) || t('links.titlePh')} ...${val(setF, f, 'title')} /><//>
+        <${Field} label=${t('tags.label')} class="span2" group hint=${t('tags.hint')}>
+          <${TagInput} value=${f.tags || []} onChange=${(tags) => setF({ ...f, tags })} draft=${draft} setDraft=${setDraft} known=${known} suggestions=${tagSuggestions('links')} />
+        <//>
+        <${Field} label=${t('common.trade')} class="span2"><${TradeSelect} value=${f.tradeId} onChange=${(v) => setF({ ...f, tradeId: v })} /><//>
+        <${Field} label=${t('common.notes')} class="span2"><textarea rows="2" ...${val(setF, f, 'notes')}></textarea><//>
+      </div>
+    <//>
+  </form>`;
 }

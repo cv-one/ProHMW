@@ -17,7 +17,11 @@ export const sync = {
   lastSync: null,   // ISO time of last successful sync
   error: '',
   folderUrl: '',
+  outdated: false,  // the Apps Script is older than this app needs (some data doesn't sync yet)
 };
+
+/** Script version this app needs. 2 = accepts any collection (links, …). */
+export const SERVER_NEEDED = 2;
 
 let cfg = null;            // { url, key, rev, cursor, folderUrl, lastSync }
 let running = null;        // promise of the sync in progress
@@ -86,7 +90,7 @@ export async function connect(url, key) {
 export async function disconnect() {
   cfg = null;
   await kvSet('sync', null);
-  set({ state: 'off', lastSync: null, error: '', folderUrl: '' });
+  set({ state: 'off', lastSync: null, error: '', folderUrl: '', outdated: false });
 }
 
 /* ---------------- sync ---------------- */
@@ -115,15 +119,23 @@ async function run({ first = false, serverHasData = false } = {}) {
     }
 
     const cursor = nowIso(); // anything edited from now on goes with the next sync
-    const res = await call({ op: 'sync', since: cfg.rev, changes: store.changesSince(cfg.cursor) });
+    let res = await call({ op: 'sync', since: cfg.rev, changes: store.changesSince(cfg.cursor) });
     store.applyRemote(res.changes);
+    const outdated = (res.version || 1) < SERVER_NEEDED;
+    if (outdated) cfg.fullPush = true; // an old script drops what it doesn't know: send it again later
+    else if (cfg.fullPush) {
+      // The script was updated: send everything once (the server keeps what it already has).
+      res = await call({ op: 'sync', since: res.rev, changes: store.changesSince('') });
+      store.applyRemote(res.changes);
+      cfg.fullPush = false;
+    }
     cfg.rev = res.rev;
     cfg.cursor = cursor;
     cfg.lastSync = nowIso();
     await save();
 
     await uploadPendingDocuments();
-    set({ state: 'idle', lastSync: cfg.lastSync, error: '' });
+    set({ state: 'idle', lastSync: cfg.lastSync, error: '', outdated });
   } catch (e) {
     const offline = globalThis.navigator && navigator.onLine === false;
     set({ state: offline ? 'offline' : 'error', error: String(e?.message || e) });

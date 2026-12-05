@@ -13,8 +13,8 @@ export function ContactsView() {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('all');
   const people = store.list('contacts').map((p) => ({
-    kind: 'person', id: p.id, name: p.name, sub: [p.role, p.org].filter(Boolean).join(' · '),
-    phones: p.phone ? [p.phone] : [], emails: p.email ? [p.email] : [], search: [p.role, p.org, p.phone, p.email, p.notes],
+    kind: 'person', id: p.id, name: p.name, sub: [p.category && t('gcat.' + p.category), p.person, p.role, p.org].filter(Boolean).join(' · '),
+    phones: p.phone ? [p.phone] : [], emails: p.email ? [p.email] : [], website: p.website, search: [p.role, p.org, p.person, p.number, p.phone, p.email, p.notes],
   }));
   const companies = store.list('companies').map((c) => ({
     kind: 'company', id: c.id, name: c.name, sub: c.contactPerson || '', tradeIds: c.tradeIds || [],

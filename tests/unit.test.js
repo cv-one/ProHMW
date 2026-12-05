@@ -165,15 +165,41 @@ test('document tags: counts, filter-ready grouping by tag, trade and type', () =
   const b = store.create('documents', { name: 'foto.jpg', mime: 'image/jpeg', tags: ['Bad'] });
   const c = store.create('documents', { name: 'liste.xlsx', mime: '' });
   const mine = [a, b, c];
-  const counts = Object.fromEntries(store.docTags().map((x) => [x.tag, x.count]));
+  const counts = Object.fromEntries(store.tagCounts('documents').map((x) => [x.tag, x.count]));
   eq([counts.Bad, counts.Angebot], [2, 1]);
-  const ids = (groups) => groups.map((g) => [g.key, g.docs.map((d) => d.name)]);
-  eq(ids(store.groupDocuments(mine, 'tag')), [['Angebot', ['angebot.pdf']], ['Bad', ['angebot.pdf', 'foto.jpg']], [null, ['liste.xlsx']]]);
-  eq(ids(store.groupDocuments(mine, 'type')), [['pdf', ['angebot.pdf']], ['image', ['foto.jpg']], ['office', ['liste.xlsx']]]);
-  eq(ids(store.groupDocuments(mine, 'trade')), [[tr.id, ['angebot.pdf']], [null, ['foto.jpg', 'liste.xlsx']]]);
-  eq(store.groupDocuments([], 'none'), []);
+  const ids = (groups) => groups.map((g) => [g.key, g.items.map((d) => d.name)]);
+  eq(ids(store.groupItems(mine, 'tag')), [['Angebot', ['angebot.pdf']], ['Bad', ['angebot.pdf', 'foto.jpg']], [null, ['liste.xlsx']]]);
+  eq(ids(store.groupItems(mine, 'type')), [['pdf', ['angebot.pdf']], ['image', ['foto.jpg']], ['office', ['liste.xlsx']]]);
+  eq(ids(store.groupItems(mine, 'trade')), [[tr.id, ['angebot.pdf']], [null, ['foto.jpg', 'liste.xlsx']]]);
+  eq(store.groupItems([], 'none'), []);
   mine.forEach((d) => store.remove('documents', d.id));
   store.remove('trades', tr.id);
+});
+
+test('tags: bulk add/remove, rename (merging), delete', () => {
+  const L = (title, tags) => store.create('links', { title, url: 'https://' + title + '.at', tags });
+  const a = L('a', ['Shop']), b = L('b', ['shop', 'Video']), c = L('c', []);
+  const tagsOf = () => [a, b, c].map((x) => store.get('links', x.id).tags);
+  eq(store.retag('links', [a.id, c.id], ['inspiration'], []), 2);
+  eq(tagsOf(), [['Shop', 'inspiration'], ['shop', 'Video'], ['inspiration']]);
+  eq(store.retag('links', [a.id, b.id], [], ['SHOP']), 2, 'removal ignores case');
+  eq(tagsOf(), [['inspiration'], ['Video'], ['inspiration']]);
+  eq(store.retag('links', [c.id], ['Inspiration'], []), 0, 'no change, no update');
+  store.renameTag('links', 'Video', 'Inspiration');
+  eq(tagsOf(), [['inspiration'], ['inspiration'], ['inspiration']], 'merged into the existing spelling');
+  store.deleteTag('links', 'inspiration');
+  eq(tagsOf(), [[], [], []]);
+  [a, b, c].forEach((x) => store.remove('links', x.id));
+});
+
+test('general entries are contacts with a category; documents can link to them', () => {
+  const ins = store.create('contacts', { name: 'Haushaltsversicherung', category: 'insurance', number: 'P-123' });
+  const person = store.create('contacts', { name: 'Architektin' });
+  const doc = store.create('documents', { name: 'Polizze.pdf', contactId: ins.id });
+  ok(store.generalContacts().some((x) => x.id === ins.id) && !store.generalContacts().some((x) => x.id === person.id));
+  eq(store.docsOfContact(ins.id).map((d) => d.id), [doc.id]);
+  ok(model.contactCategory('insurance') && !model.contactCategory('nope'));
+  [ins, person].forEach((x) => store.remove('contacts', x.id)); store.remove('documents', doc.id);
 });
 
 /* ---------------- i18n ---------------- */
@@ -191,7 +217,9 @@ test('every t() key used in the code exists in both languages', () => {
     ...['overdue', 'today', 'week', 'later', 'someday', 'done'].map((x) => 'todo.g.' + x),
     ...['none', 'trade', 'tag', 'type'].map((x) => 'docs.group.' + x),
     ...store.DOC_KINDS.map((x) => 'docs.type.' + x),
-    ...['home', 'explorer', 'waiting', 'todos', 'contacts', 'docs', 'notes', 'settings', 'more'].map((x) => 'nav.' + x),
+    ...['name', 'new', 'site'].map((x) => 'links.sort.' + x),
+    ...model.CONTACT_CATEGORIES.map((x) => 'gcat.' + x.id),
+    ...['home', 'explorer', 'waiting', 'todos', 'general', 'contacts', 'docs', 'links', 'notes', 'settings', 'more'].map((x) => 'nav.' + x),
   ];
   const missing = [...used, ...dynamic].filter((k) => !i18n.hasKey(k));
   eq(missing, [], 'missing translation keys');
@@ -200,7 +228,7 @@ test('every t() key used in the code exists in both languages', () => {
 test('no unused translation keys (keeps the dictionary tidy)', () => {
   if (!globalThis.__usedKeys) return;
   const used = new Set(globalThis.__usedKeys);
-  const dynamicPrefixes = ['docs.group.', 'docs.type.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
+  const dynamicPrefixes = ['docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'nav.'];
   const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
   eq(unused, [], 'unused keys');
 });
