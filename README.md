@@ -1,6 +1,6 @@
 # Project HMW
 
-Planning app for the apartment renovation: trades (bathroom, kitchen, walls, electrical, floors …),
+Planning app for the apartment renovation: trades (planning & advice, bathroom, kitchen, walls, electrical, floors …),
 the companies for each trade, everything that happened with them (inquiries, calls, site visits,
 offers, orders), what we're still **waiting for**, todos for both of us, contacts, documents and notes.
 

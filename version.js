@@ -4,6 +4,20 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.7.0',
+    date: '2026-12-06',
+    en: [
+      'New trade "Planning & advice" (e.g. pollutant surveys, architects, consultants); added once to existing projects',
+      'Clicking next to a window, Escape or ✕ no longer loses what you typed: the app asks whether to discard it',
+      'New highlight colour: moss green instead of blue',
+    ],
+    de: [
+      'Neues Gewerk „Planung & Beratung“ (z. B. Schadstoff-/Asbestanalyse, Architekt:innen, Beratung); wird bestehenden Projekten einmal hinzugefügt',
+      'Klick neben ein Fenster, Esc oder ✕ verwirft Eingaben nicht mehr ungefragt: die App fragt zuerst nach',
+      'Neue Akzentfarbe: Moosgrün statt Blau',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-05',
     en: [

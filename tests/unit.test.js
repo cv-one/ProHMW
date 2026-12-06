@@ -235,6 +235,20 @@ test('company todos: contact person and calendar event', () => {
   store.remove('todos', td.id); store.remove('companies', c.id);
 });
 
+test('new default trade "planning" is added to existing projects once, with a fixed id', () => {
+  const before = store.list('trades').length;
+  const nameOf = (k) => 'Name ' + k;
+  const added = store.addNewDefaultTrades(model.DEFAULT_TRADES, nameOf);
+  const p = store.get('trades', 'trade-planning');
+  ok(p && p.key === 'planning' && p.name === 'Name planning' && p.icon === 'plan', 'added with fixed id');
+  eq(added, store.list('trades').length - before);
+  ok(store.list('trades').every((x) => x.id === p.id || (Number(x.order) || 0) > p.order), 'goes first');
+  eq(store.addNewDefaultTrades(model.DEFAULT_TRADES, nameOf), 0, 'only once');
+  store.remove('trades', p.id);
+  eq(store.addNewDefaultTrades(model.DEFAULT_TRADES, nameOf), 0, 'a deleted one stays deleted');
+  ok(model.DEFAULT_TRADES.filter((d) => !d.added).length === 5, 'the original five are seeded as before');
+});
+
 test('calendar: month grid, Google event days, app dates', () => {
   const g = utils.monthGrid('2026-12');
   eq([g.from, g.to, g.days.length], ['2026-11-30', '2027-01-10', 42], 'Monday first, 6 weeks');

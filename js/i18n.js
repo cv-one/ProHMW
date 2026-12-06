@@ -18,6 +18,10 @@ const D = {
   'nav.settings': ['Settings', 'Einstellungen'],
   'nav.general': ['General', 'Allgemein'],
   'nav.links': ['Links', 'Links'],
+  'modal.discardTitle': ['Discard your changes?', 'Änderungen verwerfen?'],
+  'modal.discardText': ['What you entered in this window has not been saved yet.', 'Was du in diesem Fenster eingegeben hast, ist noch nicht gespeichert.'],
+  'modal.discard': ['Discard', 'Verwerfen'],
+  'modal.keepEditing': ['Keep editing', 'Weiter bearbeiten'],
   'nav.calendar': ['Calendar', 'Kalender'],
   'cal.section': ['Shared Google Calendar', 'Gemeinsamer Google Kalender'],
   'cal.connectedTo': ['App dates and the shared calendar "{name}"', 'Termine der App und der gemeinsame Kalender „{name}“'],
@@ -139,6 +143,7 @@ const D = {
   'tstatus.done': ['Done', 'Erledigt'],
 
   // default trades (names are editable afterwards)
+  'trade.d.planning': ['Planning & advice', 'Planung & Beratung'],
   'trade.d.bathroom': ['Bathroom / WC', 'Bad / WC'],
   'trade.d.kitchen': ['Kitchen', 'Küche'],
   'trade.d.walls': ['Walls & paint', 'Wände & Malerei'],

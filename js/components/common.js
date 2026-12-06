@@ -4,7 +4,7 @@ import { Icon } from '../icons.js';
 import { t, personName } from '../i18n.js';
 import * as store from '../store.js';
 import { go, back, currentRoute, DETAIL_VIEWS } from '../router.js';
-import { openModal, toast } from '../ui.js';
+import { openModal, toast, requestCloseModal } from '../ui.js';
 import { cx, telHref, mailtoHref, normalizeUrl, hostOf, copyText } from '../utils.js';
 import { getDocumentBlob } from '../sync.js';
 
@@ -90,7 +90,7 @@ export function ContactActions({ phones = [], emails = [], website, small = true
 
 export function Dialog({ title, children, footer, onClose, wide }) {
   return html`<div class=${cx('dialog', wide && 'dialog-wide')} role="dialog" aria-modal="true" aria-label=${title}>
-    <div class="dialog-head"><h2>${title}</h2><button class="icon-btn" onClick=${() => onClose()} aria-label=${t('common.close')}><${Icon} name="x" /></button></div>
+    <div class="dialog-head"><h2>${title}</h2><button type="button" class="icon-btn" onClick=${() => requestCloseModal(() => onClose())} aria-label=${t('common.close')}><${Icon} name="x" /></button></div>
     <div class="dialog-body">${children}</div>
     ${footer && html`<div class="dialog-foot">${footer}</div>`}
   </div>`;

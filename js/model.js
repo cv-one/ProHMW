@@ -28,10 +28,12 @@ export function nextCompanyStatus(current, entryTypeId) {
 
 export const TRADE_STATUS = ['planning', 'quotes', 'hired', 'progress', 'done'];
 
-export const TRADE_ICONS = ['bath', 'kitchen', 'brush', 'bolt', 'floor', 'tools', 'window', 'door', 'water', 'heat', 'box'];
+export const TRADE_ICONS = ['plan', 'bath', 'kitchen', 'brush', 'bolt', 'floor', 'tools', 'window', 'door', 'water', 'heat', 'box'];
 export const TRADE_COLORS = ['#4fc1ff', '#f0a35e', '#c586c0', '#d7ba7d', '#89d185', '#f48771', '#4ec9b0', '#9cdcfe', '#b5a8ff', '#cccccc'];
 
+// `added`: introduced later; existing projects get it once on update (see store.addNewDefaultTrades).
 export const DEFAULT_TRADES = [
+  { key: 'planning',   icon: 'plan',    color: '#4ec9b0', added: '0.7.0' }, // surveys, architects, consultants
   { key: 'bathroom',   icon: 'bath',    color: '#4fc1ff' },
   { key: 'kitchen',    icon: 'kitchen', color: '#f0a35e' },
   { key: 'walls',      icon: 'brush',   color: '#c586c0' },

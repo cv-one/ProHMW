@@ -240,6 +240,27 @@ export function applyRemote(changes = {}) {
  * five default trades (with different ids). Use the server's ones and point
  * this device's companies/todos/notes/... at them, so nothing is duplicated.
  */
+/**
+ * Default trades introduced in a later version (`added`) are added to existing
+ * projects once. They get a fixed id, so every device adds the very same trade
+ * (no duplicates after syncing), and one you deleted is not added again.
+ * They go first in the list. Returns how many were added.
+ */
+export function addNewDefaultTrades(defs, nameOf) {
+  let n = 0;
+  for (const d of defs.filter((x) => x.added)) {
+    const id = 'trade-' + d.key;
+    if (Object.values(state.trades).some((x) => x.key === d.key || x.id === id)) continue; // deleted ones count too
+    const orders = list('trades').map((x) => Number(x.order) || 0);
+    const now = nowIso();
+    const item = { id, key: d.key, name: nameOf(d.key), icon: d.icon, color: d.color, status: 'planning', budget: null, notes: '',
+      order: orders.length ? Math.min(...orders) - 1 : 0, createdAt: now, updatedAt: now };
+    commit({ ...state, trades: { ...state.trades, [id]: item } });
+    n++;
+  }
+  return n;
+}
+
 export function adoptRemoteTrades(remoteTrades = []) {
   const byKey = new Map(remoteTrades.filter((t) => t.key && !t.deleted).map((t) => [t.key, t]));
   const map = new Map();

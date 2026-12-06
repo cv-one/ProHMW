@@ -7,9 +7,10 @@ import { sync, syncNow, isConnected } from '../sync.js';
 import * as store from '../store.js';
 import { getPrefs, setPrefs, resolvedTheme } from '../prefs.js';
 import { go, currentRoute, ACTIVITY_OF } from '../router.js';
-import { ui, setPalette, setUpdate, closeModal } from '../ui.js';
+import { ui, setPalette, setUpdate, closeModal, requestCloseModal, markModalDirty, answerDiscard } from '../ui.js';
 import { cx, isMobile } from '../utils.js';
 import { editTrade, editCompany } from './forms.js';
+import { Btn } from './common.js';
 
 /** Label + icon for a route path, used by tabs and the palette. null = not a tab. */
 export function routeInfo(path) {
@@ -240,13 +241,31 @@ export function ModalHost() {
   const m = ui.modal;
   useEffect(() => {
     if (!m) return;
-    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); closeModal(); } };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (ui.discard) answerDiscard(false); else requestCloseModal();
+    };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [m]);
   if (!m) return null;
-  return html`<div class="overlay" onMouseDown=${(e) => e.target === e.currentTarget && closeModal()}>
+  return html`<div class="overlay" onMouseDown=${(e) => e.target === e.currentTarget && requestCloseModal()}
+      onInput=${markModalDirty} onChange=${markModalDirty}>
     ${m.render(m.close)}
+    ${ui.discard && html`<div class="overlay discard-overlay" onMouseDown=${(e) => e.target === e.currentTarget && answerDiscard(false)}>
+      <div class="dialog dialog-sm" role="alertdialog" aria-modal="true" aria-label=${t('modal.discardTitle')}>
+        <div class="dialog-body">
+          <p><strong>${t('modal.discardTitle')}</strong></p>
+          <p class="muted">${t('modal.discardText')}</p>
+        </div>
+        <div class="dialog-foot">
+          <${Btn} kind="danger-ghost" icon="trash" label=${t('modal.discard')} onClick=${() => answerDiscard(true)} />
+          <span class="spacer"></span>
+          <${Btn} kind="primary" label=${t('modal.keepEditing')} onClick=${() => answerDiscard(false)} />
+        </div>
+      </div>
+    </div>`}
   </div>`;
 }
 

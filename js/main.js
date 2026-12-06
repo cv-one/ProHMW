@@ -165,7 +165,7 @@ async function start() {
   await store.load();
   if (store.isFresh()) {
     DEFAULT_TRADES.forEach((d, i) => store.create('trades', { key: d.key, name: t('trade.d.' + d.key), icon: d.icon, color: d.color, status: 'planning', budget: null, notes: '', order: i }));
-  }
+  } else store.addNewDefaultTrades(DEFAULT_TRADES, (key) => t('trade.d.' + key));
   if (!location.hash) history.replaceState(null, '', '#/home');
   render(html`<${App} />`, document.getElementById('app'));
   sync.init().catch((e) => console.warn('sync init', e));
