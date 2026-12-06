@@ -553,6 +553,16 @@ a.chip:hover, button.chip:hover { border-color: var(--border-strong); }
 
 a.doc-open { text-decoration: none !important; }
 .doc-row.selected { background: var(--accent-soft); }
+.pin-btn.on { color: var(--link); }
+.pinned-docs { margin: 0 0 18px; }
+.pinned-title { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-muted); }
+.pin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.pin-card {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; text-align: left; font: inherit; color: inherit;
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+}
+.pin-card:hover { background: var(--hover); border-color: var(--border-strong); }
+.pin-hint { display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
 .select-box { width: 18px; height: 18px; margin: 0 2px 0 8px; flex: none; }
 .selection-bar {
   position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
@@ -826,6 +836,9 @@ button.chip.tag { cursor: pointer; }
 .lb-tag:hover { background: rgba(255, 255, 255, .2); }
 
 @media (max-width: 760px) {
+  .pin-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pin-card { padding: 8px 10px; gap: 8px; }
+  .pin-card .doc-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
   /* documents: name + actions on the first line, trade/company chips below */
   .doc-row { flex-wrap: wrap; }
   .doc-row > .doc-open { flex-basis: calc(100% - 100px); }

@@ -608,3 +608,12 @@ export function projectTitle() {
   const n = (state.settings.projectName || '').trim();
   return n && n !== 'Project HMW' ? n : APP_NAME;
 }
+
+/** Documents pinned for quick access (floor plan, exposé …), by name. Shared by everyone. */
+export const pinnedDocuments = () => list('documents').filter((d) => d.pinned)
+  .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+/** Pins or unpins a document. */
+export function togglePin(id) {
+  const d = get('documents', id);
+  if (d) update('documents', id, { pinned: !d.pinned });
+}

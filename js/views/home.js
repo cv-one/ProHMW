@@ -8,6 +8,7 @@ import { ViewHeader, Section, Empty, Btn, StatusPill } from '../components/commo
 import { editCompany, editTodo, editTrade } from '../components/forms.js';
 import { WaitingRow } from './waiting.js';
 import { TodoRow } from './todos.js';
+import { PinnedDocs } from './docs.js';
 
 function Stat({ label, value, sub, subKind, href, icon }) {
   return html`<a class="stat" href=${href}>
@@ -87,6 +88,8 @@ export function HomeView() {
         <${BudgetMeter} committed=${committed} budget=${budget} />
       </a>`}
     </div>
+
+    <${PinnedDocs} title=${t('home.pinnedDocs')} />
 
     <${Section} title=${t('home.trades')} actions=${html`<${Btn} small kind="ghost" icon="plus" label=${t('trade.new')} onClick=${() => editTrade(null)} />`}>
       <div class="trade-grid">${trades.map((tr) => html`<${TradeCard} key=${tr.id} tr=${tr} />`)}</div>

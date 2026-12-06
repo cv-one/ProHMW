@@ -4,6 +4,16 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.9.4',
+    date: '2026-12-06',
+    en: [
+      'Pin documents you need often (floor plan, exposé, contract …) with the pin button: they appear as cards at the top of Documents and on the overview, open with one tap, and can be found with ⌘K. Pins are shared between all devices',
+    ],
+    de: [
+      'Häufig gebrauchte Dokumente (Grundriss, Exposé, Vertrag …) mit dem Pin-Knopf anheften: Sie erscheinen als Karten oben in den Dokumenten und in der Übersicht, öffnen mit einem Tipp und sind über ⌘K zu finden. Angeheftetes gilt auf allen Geräten',
+    ],
+  },
+  {
     version: '0.9.3',
     date: '2026-12-06',
     en: [

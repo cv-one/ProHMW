@@ -59,11 +59,27 @@ export function DocList({ docs, compact, hideTrade, selected, onToggle, sort = '
         ${g && html`<a class="chip" href="#/general"><${Icon} name="key" size=${11} />${g.name}</a>`}
       </span>`}
       ${!selecting && html`<span class="row-actions">
+        <button class=${cx('icon-btn', 'pin-btn', d.pinned && 'on')} title=${d.pinned ? t('docs.unpin') : t('docs.pin')} aria-pressed=${!!d.pinned}
+          onClick=${() => store.togglePin(d.id)}><${Icon} name="pin" size=${15} /></button>
         <button class="icon-btn" title=${t('docs.download')} onClick=${() => openDocument(d, { download: true })}><${Icon} name="download" size=${15} /></button>
         <button class="icon-btn" title=${t('common.edit')} onClick=${() => editDocument(d.id)}><${Icon} name="edit" size=${15} /></button>
       </span>`}
     </div>`;
   })}</div>`;
+}
+
+/** The pinned documents as cards: one tap opens them. Nothing when none are pinned. */
+export function PinnedDocs({ title }) {
+  const docs = store.pinnedDocuments();
+  if (!docs.length) return null;
+  return html`<section class="pinned-docs" aria-label=${title}>
+    <h2 class="pinned-title"><${Icon} name="pin" size=${13} />${title}</h2>
+    <div class="pin-grid">${docs.map((d) => html`<button type="button" class="pin-card" key=${d.id} onClick=${() => openDocument(d)} title=${t('docs.open') + ': ' + d.name}>
+      <span class="doc-icon"><${Icon} name=${docIcon(d)} size=${20} /></span>
+      <span class="doc-main"><span class="doc-name">${d.name}</span>
+        <span class="muted small">${fmtDate(store.itemDate(d))} · ${fileSize(d.size)}</span></span>
+    </button>`)}</div>
+  </section>`;
 }
 
 const GROUPS = ['none', 'trade', 'tag', 'type', 'month'];
@@ -123,6 +139,8 @@ export function DocsView() {
     <${ViewHeader} title=${t('nav.docs')} icon="docs" subtitle=${t('docs.subtitle', { n: all.length })}
       actions=${html`${all.length > 0 && !sel && html`<${Btn} icon="check" label=${t('tags.select')} title=${t('tags.selectHint')} onClick=${() => setSelected([])} />`}
         <${UploadButton} links=${links} />`} />
+    <${PinnedDocs} title=${t('docs.pinned')} />
+    ${all.length > 0 && !all.some((d) => d.pinned) && html`<p class="hint pin-hint"><${Icon} name="pin" size=${13} /> ${t('docs.pinHint')}</p>`}
     <div class="toolbar">
       <div class="search-input"><${Icon} name="search" size=${14} /><input value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${t('common.search')} /></div>
       ${trades.length > 0 && html`<${Segmented} small value=${trade} onChange=${setTrade} options=${[{ value: 'all', label: t('common.all') }, ...trades.map((tr) => ({ value: tr.id, label: tr.name })), { value: 'none', label: t('docs.general') }]} />`}

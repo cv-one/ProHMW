@@ -308,6 +308,10 @@ const D = {
   'docs.none': ['No documents.', 'Keine Dokumente.'],
   'docs.empty': ['Upload documents you need regularly: floor plan, contract, offers, measurements…', 'Lade Dokumente hoch, die du regelmäßig brauchst: Grundriss, Kaufvertrag, Angebote, Maße…'],
   'docs.open': ['Open', 'Öffnen'],
+  'docs.pinned': ['Pinned', 'Angepinnt'],
+  'docs.pin': ['Pin to the top (shown here and on the overview)', 'Oben anheften (hier und in der Übersicht)'],
+  'docs.unpin': ['Unpin', 'Nicht mehr anheften'],
+  'docs.pinHint': ['Pin documents you need often (floor plan, exposé …) with the pin button: they then appear at the top here and on the overview.', 'Häufig gebrauchte Dokumente (Grundriss, Exposé …) mit dem Pin-Knopf anheften: Sie stehen dann hier oben und in der Übersicht.'],
   'docs.download': ['Download', 'Herunterladen'],
   'docs.edit': ['Edit document', 'Dokument bearbeiten'],
   'docs.name': ['File name', 'Dateiname'],
@@ -556,6 +560,7 @@ const D = {
 
   // overview
   'home.trades': ['Trades', 'Gewerke'],
+  'home.pinnedDocs': ['Pinned documents', 'Angepinnte Dokumente'],
   'home.statWaiting': ['Waiting for reply', 'Warte auf Antwort'],
   'home.statTodos': ['Open todos', 'Offene Aufgaben'],
   'home.statOffers': ['Offers received', 'Angebote erhalten'],

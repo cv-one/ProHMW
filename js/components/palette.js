@@ -10,6 +10,7 @@ import { matches, cx, download, todayStr } from '../utils.js';
 import { editCompany, editTodo, editContact, editTrade, editLink, editAlbum } from './forms.js';
 import { checkForUpdatesNow } from '../updates.js';
 import { closeOtherTabs, closeAllTabs } from './layout.js';
+import { openDocument } from './common.js';
 
 function buildItems() {
   const cmd = (label, icon, run) => ({ kind: t('palette.command'), label, icon, run });
@@ -40,6 +41,7 @@ function buildItems() {
     nav(t('nav.links'), 'link', '/links', t('palette.view')),
     nav(t('nav.notes'), 'notes', '/notes', t('palette.view')),
     nav(t('nav.settings'), 'settings', '/settings', t('palette.view')),
+    ...store.pinnedDocuments().map((d) => ({ kind: t('docs.pinned'), label: d.name, icon: 'pin', extra: (d.tags || []).join(' '), run: () => openDocument(d) })),
     ...store.tradesSorted().map((x) => nav(x.name, x.icon, '/trade/' + x.id, t('common.trade'), x.color)),
     ...store.list('companies').map((x) => ({ ...nav(x.name, 'building', '/company/' + x.id, t('common.company')), extra: [...store.peopleOf(x).flatMap((p) => [p.name, p.phone, p.email]), ...(x.phones || []), ...(x.emails || [])].join(' ') })),
     ...store.list('contacts').map((x) => ({ kind: x.category ? t('gcat.' + x.category) : t('common.contact'), label: x.name, icon: x.category ? 'key' : 'user', extra: [x.role, x.org, x.person, x.number, x.phone, x.email].join(' '), run: () => editContact(x.id) })),
