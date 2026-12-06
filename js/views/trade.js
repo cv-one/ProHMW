@@ -10,6 +10,7 @@ import { ViewHeader, Section, Empty, Btn, StatusPill, ContactActions } from '../
 import { editCompany, editTrade, editEntry } from '../components/forms.js';
 import { TodoRow, QuickTodo } from './todos.js';
 import { DocList, UploadButton } from './docs.js';
+import { AlbumsSection } from './photos.js';
 
 function CompanyCard({ c, tradeId }) {
   const last = store.entriesOfCompany(c.id)[0];
@@ -95,6 +96,7 @@ export function TradeView({ id }) {
         <${Section} title=${t('nav.docs')} count=${docs.length || null} actions=${html`<${UploadButton} links=${{ tradeId: id }} small />`}>
           <${DocList} docs=${docs} compact />
         <//>
+        <${AlbumsSection} tradeId=${id} />
       </div>
     </div>
   </div>`;

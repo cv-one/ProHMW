@@ -61,3 +61,11 @@ The sync key protects it: without the key the script answers nothing.
 Todos and appointments with the "shared calendar" box ticked are then created, updated and removed
 there by the script (up to 25 per sync; the rest follows within seconds). The calendar page in the
 app also shows the calendar's other events. Events stay in the calendar if you stop using it.
+
+## Photo folders (script version 4)
+
+Photos are shared once the script is version 4: copy the script again, replace the code, save, and
+deploy a new version (no new permission needed). Each photo folder of the app then gets a folder
+`Project HMW/Photos/<date> <title>` in Drive; it is renamed and trashed together with the folder in
+the app. Small previews go to `Photos/_thumbnails`. Until the update, photos stay on the device where
+they were added; everything else keeps syncing.

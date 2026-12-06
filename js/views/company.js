@@ -10,6 +10,7 @@ import { ViewHeader, Section, Empty, Btn, StatusPill, TradeChip, shareText, open
 import { editCompany, editEntry, editTodo, editPerson } from '../components/forms.js';
 import { TodoRow } from './todos.js';
 import { DocList, UploadButton } from './docs.js';
+import { AlbumsSection } from './photos.js';
 import { calendarOn, sync } from '../sync.js';
 
 const QUICK_TYPES = ['inquiry', 'call', 'appointment', 'offer', 'note'];
@@ -155,6 +156,7 @@ export function CompanyView({ id }) {
         <${Section} title=${t('nav.docs')} count=${docs.length || null} actions=${html`<${UploadButton} links=${{ companyId: id, tradeId: c.tradeIds?.[0] || null }} small />`}>
           <${DocList} docs=${docs} compact />
         <//>
+        <${AlbumsSection} companyId=${id} />
       </aside>
     </div>
   </div>`;

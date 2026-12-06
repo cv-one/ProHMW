@@ -13,22 +13,32 @@
  *   5. Optional, shared Google Calendar: run the function `authorizeCalendar` once
  *      (allow calendar access), then pick the calendar in the app (Settings → Calendar).
  *
+ * Photos (version 4) go to "Project HMW/Photos/<date> <folder title>", their small
+ * previews to "Project HMW/Photos/_thumbnails".
+ *
  * After changing this file: Deploy → Manage deployments → Edit → Version: New version.
  */
 
 var FOLDER_NAME = 'Project HMW';
 var DOCS_FOLDER_NAME = 'Documents';
+var PHOTOS_FOLDER_NAME = 'Photos';
+var THUMBS_FOLDER_NAME = '_thumbnails';
 var DATA_FILE_NAME = 'hmw-data.json';
 var BACKUP_PREFIX = 'hmw-backup-';
 var BACKUPS_TO_KEEP = 14;
-var COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'links', 'settings'];
+var COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'links', 'albums', 'photos', 'settings'];
+// Drive files that belong to an item: trashed when the item is deleted.
+var FILE_FIELDS = { documents: ['driveId'], photos: ['driveId', 'thumbId'] };
+var MAX_THUMBS_PER_CALL = 40;
 var MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 // Version 2: accepts any collection name, so new kinds of data in the app (like `links`)
 // sync without changing this script again. The app warns when the script is older.
 // Version 3: optional shared Google Calendar. Todos and appointments marked "in calendar"
 // become events there (kept up to date, removed again), and the app can show the
 // calendar's other events.
-var SERVER_VERSION = 3;
+// Version 4: photo folders. Each folder of the app gets a Drive folder under "Photos"
+// (renamed and trashed along with it); previews of all photos can be fetched in batches.
+var SERVER_VERSION = 4;
 var MAX_COLLECTIONS = 40;
 var CAL_TAG = 'hmw';            // event tag: id of the app item an event belongs to
 var CAL_OPS_PER_SYNC = 25;      // calendar writes per request (the rest follows with the next sync)
@@ -94,6 +104,8 @@ function handle_(req) {
       case 'events': return events_(req);
       case 'upload': return upload_(req);
       case 'download': return download_(req);
+      case 'uploadPhoto': return uploadPhoto_(req);
+      case 'thumbs': return thumbs_(req);
       default: return { ok: false, error: 'unknown op' };
     }
   } catch (err) {
@@ -115,13 +127,16 @@ function sync_(req) {
   var result = applyChanges_(data, req.changes || {});
   var cal = calendarSync_(data);
   if (result.accepted > 0 || (cal && cal.changed)) saveData_(data);
-  if (result.accepted > 0) result.trash.forEach(trashDoc_);
+  if (result.accepted > 0) {
+    result.trash.forEach(trashDoc_);
+    result.albums.forEach(function (a) { try { updateAlbumFolder_(a); } catch (e) {} });
+  }
   return { ok: true, version: SERVER_VERSION, rev: data.rev, accepted: result.accepted, changes: changesSince_(data, Number(req.since) || 0), calendar: publicCal_(cal) };
 }
 
 /** Pure function (unit-tested): merges incoming items into `data`. */
 function applyChanges_(data, changes) {
-  var accepted = 0, trash = [];
+  var accepted = 0, trash = [], albums = [];
   collectionsOf_(changes).forEach(function (col) {
     var list = changes[col];
     if (!Array.isArray(list)) return;
@@ -131,17 +146,20 @@ function applyChanges_(data, changes) {
       if (!item || typeof item.id !== 'string' || !item.id || item.id.length > 64) return;
       var cur = store[item.id];
       if (cur && String(item.updatedAt || '') <= String(cur.updatedAt || '')) return;
-      if (col === 'documents' && item.deleted && cur && cur.driveId) trash.push(cur.driveId);
       var copy = {};
       for (var k in item) if (k !== '_rev') copy[k] = item[k];
-      if (col === 'documents' && item.deleted && cur && cur.driveId) copy.driveId = cur.driveId;
+      // A deleted item's files go to the Drive trash; the tombstone remembers them.
+      (FILE_FIELDS[col] || []).forEach(function (f) {
+        if (item.deleted && cur && cur[f]) { if (!cur.deleted) trash.push(cur[f]); copy[f] = cur[f]; }
+      });
+      if (col === 'albums') albums.push(copy);
       data.rev += 1;
       copy._rev = data.rev;
       store[item.id] = copy;
       accepted += 1;
     });
   });
-  return { accepted: accepted, trash: trash };
+  return { accepted: accepted, trash: trash, albums: albums };
 }
 
 /** Pure function (unit-tested): all items stored after revision `since`. */
@@ -353,15 +371,100 @@ function trashDoc_(driveId) {
   if (file) file.setTrashed(true);
 }
 
-/** Only files inside our Documents folder can be read or deleted with the sync key. */
+/**
+ * Only our own files can be read or deleted with the sync key: those in the
+ * Documents folder, the photo previews, and photos in a folder inside "Photos".
+ */
 function docFile_(driveId) {
   if (!driveId) return null;
   var file;
   try { file = DriveApp.getFileById(String(driveId)); } catch (e) { return null; }
-  var docsId = getDocsFolder_().getId();
+  var docsId = getDocsFolder_().getId(), photosId = getPhotosFolder_().getId(), thumbsId = getThumbsFolder_().getId();
   var parents = file.getParents();
-  while (parents.hasNext()) if (parents.next().getId() === docsId) return file;
+  while (parents.hasNext()) {
+    var p = parents.next(), id = p.getId();
+    if (id === docsId || id === thumbsId) return file;
+    var up = p.getParents();
+    while (up.hasNext()) if (up.next().getId() === photosId) return file;
+  }
   return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Photos (version 4)                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Name of a photo folder in Drive: "2026-12-06 Bathroom demolition" (the app sends the same). */
+function albumFolderName_(a) {
+  var name = ((a.date ? a.date + ' ' : '') + String(a.title || 'Album')).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+  return name.slice(0, 120) || 'Album';
+}
+
+/** The Drive folder of an app photo folder; created on first use when `name` is given. */
+function albumFolder_(albumId, name) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(albumId || ''))) return null;
+  var props = PropertiesService.getScriptProperties();
+  var key = 'ALBUM_' + albumId;
+  var find = function () {
+    var id = props.getProperty(key);
+    if (!id) return null;
+    try { var f = DriveApp.getFolderById(id); return f.isTrashed() ? null : f; } catch (e) { return null; }
+  };
+  var folder = find();
+  if (folder || !name) return folder;
+  return withLock_(function () {
+    var again = find(); // another device may just have created it
+    if (again) return again;
+    var created = getPhotosFolder_().createFolder(String(name).slice(0, 120));
+    created.setDescription('Project HMW photo folder ' + albumId);
+    props.setProperty(key, created.getId());
+    return created;
+  });
+}
+
+/** Keeps the Drive folder in step with the app: renamed with it, trashed with it. */
+function updateAlbumFolder_(album) {
+  var folder = albumFolder_(album.id);
+  if (!folder) return;
+  if (album.deleted) {
+    folder.setTrashed(true);
+    PropertiesService.getScriptProperties().deleteProperty('ALBUM_' + album.id);
+    return;
+  }
+  var name = albumFolderName_(album);
+  if (folder.getName() !== name) folder.setName(name);
+}
+
+function uploadPhoto_(req) {
+  if (!req.data || !req.name || !req.photoId) return { ok: false, error: 'missing file' };
+  var folder = albumFolder_(req.albumId, req.folder || albumFolderName_({}));
+  if (!folder) return { ok: false, error: 'bad folder' };
+  var bytes = Utilities.base64Decode(req.data);
+  if (bytes.length > MAX_UPLOAD_BYTES) return { ok: false, error: 'file too large' };
+  var file = folder.createFile(Utilities.newBlob(bytes, req.mime || 'image/jpeg', String(req.name).slice(0, 200)));
+  file.setDescription('Project HMW photo ' + req.photoId);
+  var thumbId = '';
+  if (req.thumb) {
+    var tb = Utilities.base64Decode(req.thumb);
+    if (tb.length <= 2 * 1024 * 1024) {
+      var thumb = getThumbsFolder_().createFile(Utilities.newBlob(tb, req.thumbMime || 'image/jpeg', String(req.photoId)));
+      thumbId = thumb.getId();
+    }
+  }
+  return { ok: true, driveId: file.getId(), thumbId: thumbId, url: file.getUrl() };
+}
+
+/** Several previews at once: { files: { driveId: { mime, data } } } (unknown ids are left out). */
+function thumbs_(req) {
+  var ids = Array.isArray(req.ids) ? req.ids.slice(0, MAX_THUMBS_PER_CALL) : [];
+  var out = {};
+  ids.forEach(function (id) {
+    var file = docFile_(id);
+    if (!file) return;
+    var blob = file.getBlob();
+    out[id] = { mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+  });
+  return { ok: true, files: out };
 }
 
 /* ------------------------------------------------------------------ */
@@ -381,6 +484,18 @@ function getDocsFolder_() {
   var parent = getFolder_();
   var it = parent.getFoldersByName(DOCS_FOLDER_NAME);
   return it.hasNext() ? it.next() : parent.createFolder(DOCS_FOLDER_NAME);
+}
+
+function getPhotosFolder_() {
+  var parent = getFolder_();
+  var it = parent.getFoldersByName(PHOTOS_FOLDER_NAME);
+  return it.hasNext() ? it.next() : parent.createFolder(PHOTOS_FOLDER_NAME);
+}
+
+function getThumbsFolder_() {
+  var parent = getPhotosFolder_();
+  var it = parent.getFoldersByName(THUMBS_FOLDER_NAME);
+  return it.hasNext() ? it.next() : parent.createFolder(THUMBS_FOLDER_NAME);
 }
 
 function dataFile_() {

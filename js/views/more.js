@@ -22,6 +22,7 @@ export function MoreView() {
     { path: '/general', icon: 'key', label: t('nav.general'), n: store.generalContacts().length },
     { path: '/contacts', icon: 'contacts', label: t('nav.contacts'), n: store.list('contacts').length + store.list('companies').length },
     { path: '/docs', icon: 'docs', label: t('nav.docs'), n: store.list('documents').length },
+    { path: '/photos', icon: 'image', label: t('nav.photos'), n: store.list('albums').length },
     { path: '/links', icon: 'link', label: t('nav.links'), n: store.list('links').length },
     { path: '/notes', icon: 'notes', label: t('nav.notes'), n: store.list('notes').length },
     { path: '/settings', icon: 'settings', label: t('nav.settings') },

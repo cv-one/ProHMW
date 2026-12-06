@@ -23,6 +23,9 @@ function fakeGoogle() {
   const iter = (arr) => { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] }; };
   const folder = (id) => ({
     getId: () => id, getUrl: () => 'https://drive.google.com/drive/folders/' + id, isTrashed: () => folders.get(id).trashed,
+    getName: () => folders.get(id).name, setName: (v) => { folders.get(id).name = v; }, setTrashed: (v) => { folders.get(id).trashed = v; },
+    setDescription: (d) => { folders.get(id).description = d; },
+    getParents: () => iter(folders.get(id).parent ? [folder(folders.get(id).parent)] : []),
     getFoldersByName: (name) => iter([...folders].filter(([, f]) => f.parent === id && f.name === name && !f.trashed).map(([fid]) => folder(fid))),
     getFilesByName: (name) => iter([...files].filter(([, f]) => f.parents.includes(id) && f.name === name && !f.trashed).map(([fid]) => file(fid))),
     getFiles: () => iter([...files].filter(([, f]) => f.parents.includes(id) && !f.trashed).map(([fid]) => file(fid))),
@@ -224,7 +227,7 @@ await test('links sync; an old script (v1) is detected and links follow after it
   await sync.syncNow();
   eq(sync.sync.outdated, false);
   eq(server({ op: 'sync', key: KEY, since: 0, changes: {} }).changes.links.map((l) => l.id), [link.id], 'link arrived');
-  eq(server({ op: 'ping', key: KEY }).version, 3);
+  eq(server({ op: 'ping', key: KEY }).version, 4);
 });
 
 await test('server: unknown collection names are accepted, bad ones ignored', () => {
@@ -250,10 +253,10 @@ await test('calendar: which items become events', () => {
 
 await test('calendar: script without calendar answers as before', async () => {
   const p = server({ op: 'ping', key: KEY });
-  eq([p.version, p.calendar], [3, null]);
+  eq([p.version, p.calendar], [4, null]);
   eq(server({ op: 'events', key: KEY, from: '2026-12-01', to: '2026-12-31' }).events, []);
   await sync.syncNow();
-  eq([sync.sync.version, sync.sync.calendar, sync.calendarAvailable(), sync.calendarOn()], [3, null, true, false]);
+  eq([sync.sync.version, sync.sync.calendar, sync.calendarAvailable(), sync.calendarOn()], [4, null, true, false]);
 });
 
 let calTodo, calAppt, shared;
@@ -312,6 +315,60 @@ await test('calendar: stop using it', async () => {
   await sync.setCalendar('');
   eq([sync.sync.calendar, sync.calendarOn()], [null, false]);
   eq(server({ op: 'setCalendar', key: KEY, id: 'nope' }).error, 'calendar not found');
+});
+
+/* ---------------- photos (script v4) ---------------- */
+
+await test('photos: folder per photo folder, previews in batches, only our files', () => {
+  const folderOf = (fileId) => fake.folders.get(fake.files.get(fileId).parents[0]);
+  const up = (photoId, folder = '2026-12-06 Bad - Abbruch') => server({ op: 'uploadPhoto', key: KEY, photoId, albumId: 'alb1', folder,
+    name: photoId + '.webp', mime: 'image/webp', data: 'SGVsbG8=', thumb: 'VGh1bWI=', thumbMime: 'image/webp' });
+  const a = up('p1'), b = up('p2', 'ignored: the folder exists already');
+  ok(a.ok && a.driveId && a.thumbId, 'uploaded');
+  eq(folderOf(a.driveId).name, '2026-12-06 Bad - Abbruch');
+  eq(fake.files.get(a.driveId).parents, fake.files.get(b.driveId).parents, 'same Drive folder');
+  const photosRoot = fake.folders.get(folderOf(a.driveId).parent);
+  eq(photosRoot.name, 'Photos');
+  eq(folderOf(a.thumbId).name, '_thumbnails');
+  // previews: several per call, unknown and foreign ids are left out
+  const other = fake.services.DriveApp.createFolder('Private').createFile('secret.txt', 'x', 'text/plain');
+  const th = server({ op: 'thumbs', key: KEY, ids: [a.thumbId, b.thumbId, 'nope', other.getId()] });
+  eq(Object.keys(th.files).sort(), [a.thumbId, b.thumbId].sort());
+  eq(th.files[a.thumbId].data, 'VGh1bWI=');
+  eq(server({ op: 'download', key: KEY, driveId: a.driveId }).data, 'SGVsbG8=', 'full photo readable');
+  eq(server({ op: 'uploadPhoto', key: KEY, photoId: 'p3', albumId: '../x', folder: 'x', name: 'a', data: 'SGVsbG8=' }).error, 'bad folder');
+
+  // renaming the folder in the app renames it in Drive
+  const t0 = '2026-12-06T10:00:00.000Z';
+  const albumItem = (patch, at) => ({ albums: [{ id: 'alb1', title: 'Bad – Abbruch', date: '2026-12-06', updatedAt: at, ...patch }] });
+  server({ op: 'sync', key: KEY, since: 0, changes: { ...albumItem({}, t0), photos: [
+    { id: 'p1', albumId: 'alb1', driveId: a.driveId, thumbId: a.thumbId, updatedAt: t0 },
+    { id: 'p2', albumId: 'alb1', driveId: b.driveId, thumbId: b.thumbId, updatedAt: t0 }] } });
+  server({ op: 'sync', key: KEY, since: 0, changes: albumItem({ title: 'Bad: Abbruch/Rohbau', date: '2026-12-08' }, '2026-12-07T10:00:00.000Z') });
+  eq(folderOf(a.driveId).name, '2026-12-08 Bad- Abbruch-Rohbau');
+  // deleting a photo trashes the photo and its preview; the tombstone keeps the ids
+  const r = server({ op: 'sync', key: KEY, since: 0, changes: { photos: [{ id: 'p1', deleted: true, updatedAt: '2026-12-08T10:00:00.000Z' }] } });
+  ok(fake.files.get(a.driveId).trashed && fake.files.get(a.thumbId).trashed, 'photo + preview trashed');
+  eq(r.changes.photos.find((x) => x.id === 'p1').driveId, a.driveId);
+  // deleting the folder trashes the Drive folder
+  server({ op: 'sync', key: KEY, since: 0, changes: { albums: [{ id: 'alb1', deleted: true, updatedAt: '2026-12-09T10:00:00.000Z' }],
+    photos: [{ id: 'p2', deleted: true, updatedAt: '2026-12-09T10:00:00.000Z' }] } });
+  ok(folderOf(b.driveId).trashed, 'Drive folder trashed');
+  ok(fake.files.get(b.driveId).trashed, 'its photo trashed');
+});
+
+await test('photos: the app uses them only with script v4', async () => {
+  eq([sync.sync.version, sync.photosShared()], [4, true]);
+  // Let a sync that is still running finish (the fake transport only needs microtasks), then sync once.
+  const settle = async () => { for (let i = 0; i < 10000 && sync.sync.state === 'syncing'; i++) await null; await sync.syncNow(); };
+  await settle(); // a sync may still be running from before
+  sync.setTransport(async (url, body) => { const res = viaPost(body); if (body.op === 'sync' || body.op === 'ping') res.version = 3; return res; });
+  await settle();
+  eq(sync.photosShared(), false, 'v3: photos stay on the device');
+  eq(await sync.fetchThumbs(['x']), {});
+  sync.setTransport(async (url, body) => viaPost(body));
+  await settle();
+  eq(sync.photosShared(), true);
 });
 
 await test('wrong key gives a clear error and keeps the device usable', async () => {

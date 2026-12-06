@@ -21,6 +21,7 @@ import { TodosView } from './views/todos.js';
 import { CalendarView } from './views/calendar.js';
 import { ContactsView } from './views/contacts.js';
 import { DocsView } from './views/docs.js';
+import { PhotosView, AlbumView } from './views/photos.js';
 import { GeneralView } from './views/general.js';
 import { LinksView } from './views/links.js';
 import { NotesView, NoteView } from './views/notes.js';
@@ -36,6 +37,8 @@ function View({ route }) {
     case 'calendar': return html`<${CalendarView} />`;
     case 'contacts': return html`<${ContactsView} />`;
     case 'docs': return html`<${DocsView} />`;
+    case 'photos': return html`<${PhotosView} />`;
+    case 'album': return html`<${AlbumView} id=${route.id} />`;
     case 'general': return html`<${GeneralView} />`;
     case 'links': return html`<${LinksView} />`;
     case 'notes': return html`<${NotesView} />`;

@@ -13,7 +13,10 @@ import { kvGet, kvSet, fileSet, fileDel, fileClear } from './db.js';
 import { nextCompanyStatus, entryType } from './model.js';
 
 export const SCHEMA = 1;
-export const COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'links'];
+export const COLLECTIONS = ['trades', 'companies', 'entries', 'todos', 'contacts', 'notes', 'documents', 'links', 'albums', 'photos'];
+
+/** Local key of a photo's preview image (the photo itself is stored under its id). */
+export const thumbKey = (photoId) => 't:' + photoId;
 
 export const emptyState = () => ({
   schema: SCHEMA,
@@ -133,13 +136,21 @@ export function remove(col, id) {
   if (!cur) return;
   const now = nowIso();
   const next = { ...state, [col]: { ...state[col], [id]: { id, deleted: true, updatedAt: stamp(cur.updatedAt) } } };
-  // Cascade: a company's log entries go with it; files of deleted documents are freed.
+  // Cascade: a company's log entries go with it, a photo folder's photos too; local files are freed.
+  const freePhoto = (pid) => { if (globalThis.indexedDB) { fileDel(pid).catch(() => {}); fileDel(thumbKey(pid)).catch(() => {}); } };
   if (col === 'companies') {
     next.entries = { ...next.entries };
     for (const e of Object.values(state.entries)) {
       if (e.companyId === id && !e.deleted) next.entries[e.id] = { id: e.id, deleted: true, updatedAt: stamp(e.updatedAt) };
     }
   }
+  if (col === 'albums') {
+    next.photos = { ...next.photos };
+    for (const p of Object.values(state.photos)) {
+      if (p.albumId === id && !p.deleted) { next.photos[p.id] = { id: p.id, deleted: true, updatedAt: stamp(p.updatedAt) }; freePhoto(p.id); }
+    }
+  }
+  if (col === 'photos') freePhoto(id);
   if (col === 'documents' && globalThis.indexedDB) fileDel(id).catch(() => {});
   commit(next);
 }
@@ -273,10 +284,10 @@ export function adoptRemoteTrades(remoteTrades = []) {
   const next = { ...state, trades: { ...state.trades } };
   for (const id of map.keys()) delete next.trades[id]; // never synced, so no tombstone needed
   const fix = (id) => map.get(id) || id;
-  for (const c of ['companies', 'entries', 'todos', 'notes', 'documents']) {
+  for (const c of ['companies', 'entries', 'todos', 'notes', 'documents', 'albums']) {
     next[c] = { ...state[c] };
     for (const x of Object.values(state[c])) {
-      if (c === 'companies' && (x.tradeIds || []).some((id) => map.has(id))) next[c][x.id] = { ...x, tradeIds: x.tradeIds.map(fix), updatedAt: now };
+      if ((c === 'companies' || c === 'albums') && (x.tradeIds || []).some((id) => map.has(id))) next[c][x.id] = { ...x, tradeIds: x.tradeIds.map(fix), updatedAt: now };
       else if (x.tradeId && map.has(x.tradeId)) next[c][x.id] = { ...x, tradeId: fix(x.tradeId), updatedAt: now };
     }
   }
@@ -405,6 +416,33 @@ export function groupItems(items, by) {
     return groups(months, (x, month) => itemDate(x).slice(0, 7) === month);
   }
   return items.length ? [{ key: 'all', items }] : [];
+}
+
+/* ---------------- photo folders ---------------- */
+
+/** Photo folders, newest date first. */
+export const albumsSorted = () =>
+  list('albums').sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+/** Photos of a folder in the order they were taken (else added). */
+export const photosOf = (albumId) =>
+  list('photos').filter((p) => p.albumId === albumId)
+    .sort((a, b) => (a.taken || a.createdAt || '').localeCompare(b.taken || b.createdAt || '') || (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+/** The folder's cover: the chosen one, else its first photo. */
+export function albumCover(album) {
+  const chosen = album && get('photos', album.coverId);
+  return chosen && chosen.albumId === album.id ? chosen : photosOf(album?.id)[0] || null;
+}
+
+/** Folders linked to a trade or a company. */
+export const albumsFor = ({ tradeId, companyId }) =>
+  albumsSorted().filter((a) => (tradeId && (a.tradeIds || []).includes(tradeId)) || (companyId && (a.companyIds || []).includes(companyId)));
+
+/** Name of the folder's Drive folder, e.g. "2026-12-06 Bathroom demolition" (same rule as the script). */
+export function albumFolderName(a) {
+  const name = ((a?.date ? a.date + ' ' : '') + String(a?.title || 'Album')).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+  return name.slice(0, 120) || 'Album';
 }
 
 /* ---------------- contact people of a company ---------------- */

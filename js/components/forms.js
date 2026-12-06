@@ -497,6 +497,71 @@ function DocForm({ doc, close }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Photo folder                                                        */
+/* ------------------------------------------------------------------ */
+
+/** New or existing photo folder. `defaults`: { tradeIds, companyIds, tags }. A new one opens afterwards. */
+export const editAlbum = (id, defaults = {}) =>
+  openModal((close) => html`<${AlbumForm} album=${id && store.get('albums', id)} defaults=${defaults} close=${close} />`);
+
+function AlbumForm({ album, defaults, close }) {
+  const [f, setF] = useState(album
+    ? { ...album, tradeIds: album.tradeIds || [], companyIds: album.companyIds || [], tags: album.tags || [], date: album.date || '' }
+    : { title: '', date: todayStr(), notes: '', tradeIds: defaults.tradeIds || [], companyIds: defaults.companyIds || [], tags: defaults.tags || [] });
+  const [draft, setDraft] = useState('');
+  const known = store.tagNames('albums');
+  const toggleTrade = (id) => setF({ ...f, tradeIds: f.tradeIds.includes(id) ? f.tradeIds.filter((x) => x !== id) : [...f.tradeIds, id] });
+  const companies = store.list('companies').sort((a, b) => a.name.localeCompare(b.name));
+  const save = (e) => {
+    e.preventDefault();
+    const data = {
+      title: f.title.trim(), date: f.date || '', notes: (f.notes || '').trim(), tradeIds: f.tradeIds,
+      companyIds: f.companyIds.filter((id) => store.get('companies', id)), tags: withDraft(f.tags, draft, known),
+    };
+    if (album) { close(store.update('albums', album.id, data)); return; }
+    const created = store.create('albums', { ...data, coverId: null });
+    close(created);
+    go('/album/' + created.id);
+  };
+  const del = album && (async () => {
+    const n = store.photosOf(album.id).length;
+    close();
+    if (await confirmDialog(t('photos.confirmDeleteAlbum', { name: album.title, n }))) { store.remove('albums', album.id); go('/photos'); toast(t('common.deleted')); }
+  });
+  return html`<form onSubmit=${save}>
+    <${Dialog} wide title=${album ? t('photos.editAlbum') : t('photos.newAlbum')} onClose=${() => close()}
+      footer=${html`<${Footer} onCancel=${() => close()} onDelete=${del} />`}>
+      <div class="form-grid">
+        <${Field} label=${t('photos.title')} class="span2"><input required autofocus placeholder=${t('photos.titlePh')} ...${val(setF, f, 'title')} /><//>
+        <${Field} label=${t('common.date')} hint=${t('photos.dateHint')}><input type="date" ...${val(setF, f, 'date')} /><//>
+        <${Field} label=${t('company.trades')} class="span2" group>
+          <div class="chip-select">
+            ${store.tradesSorted().map((tr) => html`<button type="button" class=${cx('chip', f.tradeIds.includes(tr.id) && 'on')} onClick=${() => toggleTrade(tr.id)}>
+              <span class="dot" style=${`background:${tr.color}`}></span>${tr.name}</button>`)}
+          </div>
+        <//>
+        ${companies.length > 0 && html`<${Field} label=${t('photos.companies')} class="span2" group hint=${t('photos.companiesHint')}>
+          <div class="chip-select">
+            ${f.companyIds.map((id) => store.get('companies', id)).filter(Boolean).map((c) => html`<button type="button" class="chip on" key=${c.id}
+              title=${t('common.delete')} onClick=${() => setF({ ...f, companyIds: f.companyIds.filter((x) => x !== c.id) })}>
+              <${Icon} name="building" size=${11} />${c.name}<${Icon} name="x" size=${11} /></button>`)}
+            <select class="select-sm" value="" aria-label=${t('photos.addCompany')}
+              onChange=${(e) => { const id = e.target.value; e.target.value = ''; if (id) setF({ ...f, companyIds: [...f.companyIds, id] }); }}>
+              <option value="">${t('photos.addCompany')}</option>
+              ${companies.filter((c) => !f.companyIds.includes(c.id)).map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+            </select>
+          </div>
+        <//>`}
+        <${Field} label=${t('tags.label')} class="span2" group hint=${t('tags.hint')}>
+          <${TagInput} value=${f.tags} onChange=${(tags) => setF({ ...f, tags })} draft=${draft} setDraft=${setDraft} known=${known} suggestions=${tagSuggestions('albums')} />
+        <//>
+        <${Field} label=${t('photos.description')} class="span2"><textarea rows="3" ...${val(setF, f, 'notes')}></textarea><//>
+      </div>
+    <//>
+  </form>`;
+}
+
+/* ------------------------------------------------------------------ */
 /* Link                                                                */
 /* ------------------------------------------------------------------ */
 

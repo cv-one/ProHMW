@@ -6,9 +6,9 @@
 // items stored since the server revision the device last saw.
 
 import * as store from './store.js';
-import { kvGet, kvSet, fileGet, fileSet } from './db.js';
+import { kvGet, kvSet, fileGet, fileSet, fileDel } from './db.js';
 import { emitter } from './emitter.js';
-import { nowIso, debounce } from './utils.js';
+import { nowIso, debounce, isMobile } from './utils.js';
 import { t } from './i18n.js';
 
 export const syncChanged = emitter();
@@ -20,12 +20,15 @@ export const sync = {
   outdated: false,  // the Apps Script is older than this app needs (some data doesn't sync yet)
   version: 0,       // version of the Apps Script (0 = unknown yet)
   calendar: null,   // shared Google Calendar chosen in the script: { id, name, pending, error }
+  uploading: 0,     // photos still to upload in the sync that is running
 };
 
 /** Script version this app needs. 2 = accepts any collection (links, …). */
 export const SERVER_NEEDED = 2;
 /** Script version needed for the shared Google Calendar (optional feature). */
 export const CALENDAR_NEEDED = 3;
+/** Script version needed to share photos (folders in Drive, batched previews). */
+export const PHOTOS_NEEDED = 4;
 
 let cfg = null;            // { url, key, rev, cursor, folderUrl, lastSync }
 let running = null;        // promise of the sync in progress
@@ -144,12 +147,13 @@ async function run({ first = false, serverHasData = false } = {}) {
     await save();
 
     await uploadPendingDocuments();
+    await uploadPendingPhotos();
     set({ state: 'idle', lastSync: cfg.lastSync, error: '', outdated, version: cfg.version, calendar: cfg.calendar });
     // The script writes a limited number of calendar events per sync: continue soon.
     if (cfg.calendar?.pending > 0 && triggersEnabled) setTimeout(() => syncNow(), 4000);
   } catch (e) {
     const offline = globalThis.navigator && navigator.onLine === false;
-    set({ state: offline ? 'offline' : 'error', error: String(e?.message || e) });
+    set({ state: offline ? 'offline' : 'error', error: String(e?.message || e), uploading: 0 });
   }
 }
 
@@ -241,6 +245,58 @@ function base64ToBlob(b64, type) {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type: type || 'application/octet-stream' });
+}
+
+/* ---------------- photos ---------------- */
+
+/** True when photos are shared through Drive (connected, script version 4+). */
+export const photosShared = () => !!cfg && (cfg.version || 0) >= PHOTOS_NEEDED;
+
+/** Photos added on this device that are not in Drive yet. */
+export const photosToUpload = () => store.list('photos').filter((p) => !p.driveId && !p.tooLarge);
+
+async function uploadPendingPhotos() {
+  if (!photosShared()) return;
+  const pending = photosToUpload();
+  for (let i = 0; i < pending.length; i++) {
+    const p = store.get('photos', pending[i].id);
+    const album = p && store.get('albums', p.albumId);
+    if (!p || p.driveId || !album) continue;
+    const blob = await fileGet(p.id).catch(() => null);
+    if (!blob) continue; // added on another device: that one uploads it
+    if (blob.size > MAX_UPLOAD) { store.update('photos', p.id, { tooLarge: true }); continue; }
+    set({ uploading: pending.length - i });
+    const thumb = await fileGet(store.thumbKey(p.id)).catch(() => null);
+    const res = await call({
+      op: 'uploadPhoto', photoId: p.id, albumId: album.id, folder: store.albumFolderName(album),
+      name: p.name, mime: blob.type || p.mime, data: await blobToBase64(blob),
+      thumb: thumb ? await blobToBase64(thumb) : '', thumbMime: thumb?.type || '',
+    });
+    store.update('photos', p.id, { driveId: res.driveId, thumbId: res.thumbId || '' });
+    // Phones keep only the preview; the photo itself is in Drive and loads when opened.
+    if (isMobile()) fileDel(p.id).catch(() => {});
+  }
+  set({ uploading: 0 });
+}
+
+/** Previews from Drive, several per request: { driveId: Blob }. */
+export async function fetchThumbs(driveIds) {
+  if (!photosShared() || !driveIds.length) return {};
+  const res = await call({ op: 'thumbs', ids: driveIds });
+  const out = {};
+  for (const [id, f] of Object.entries(res.files || {})) out[id] = base64ToBlob(f.data, f.mime);
+  return out;
+}
+
+/** A photo in full size: from this device, else from Drive (kept on computers, not on phones). */
+export async function getPhotoBlob(photo) {
+  const local = await fileGet(photo.id).catch(() => null);
+  if (local) return local;
+  if (!cfg || !photo.driveId) return null;
+  const res = await call({ op: 'download', driveId: photo.driveId });
+  const blob = base64ToBlob(res.data, res.mime || photo.mime);
+  if (!isMobile()) await fileSet(photo.id, blob).catch(() => {});
+  return blob;
 }
 
 /* ---------------- invite link ---------------- */

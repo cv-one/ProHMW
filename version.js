@@ -4,6 +4,24 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.9.0',
+    date: '2026-12-06',
+    en: [
+      'New: Photos. Create photo folders per room or construction phase (title, date, description, tags, trades, companies) and add photos from the gallery or by drag and drop',
+      'Photos are shrunk to 3200 pixels (enough to zoom into details, about 0.5–1 MB each); location data is removed',
+      'Viewer: swipe or arrow keys, zoom with double-click/-tap, two fingers or scrolling, captions, cover photo, download',
+      'Trades and companies show their photo folders, e.g. to document a company\'s progress',
+      'Sharing needs the sync script version 4 (Settings shows the steps): each folder then appears in Google Drive under Project HMW / Photos',
+    ],
+    de: [
+      'Neu: Fotos. Fotoordner pro Raum oder Bauphase anlegen (Titel, Datum, Beschreibung, Tags, Gewerke, Firmen) und Fotos aus der Galerie oder per Drag & Drop hinzufügen',
+      'Fotos werden auf 3200 Pixel verkleinert (genug zum Hineinzoomen, ca. 0,5–1 MB pro Foto); Standortdaten werden entfernt',
+      'Großansicht: wischen oder Pfeiltasten, zoomen per Doppelklick/-tipp, zwei Fingern oder Scrollen, Beschreibung, Titelbild, Herunterladen',
+      'Gewerke und Firmen zeigen ihre Fotoordner, z. B. um den Fortschritt einer Firma zu dokumentieren',
+      'Zum Teilen braucht es Version 4 des Sync-Skripts (die Einstellungen zeigen die Schritte): jeder Ordner erscheint dann im Google Drive unter Project HMW / Photos',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-06',
     en: [

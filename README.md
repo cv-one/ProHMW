@@ -24,6 +24,7 @@ offers, orders), what we're still **waiting for**, todos for both of us, contact
 | Todos | Quick add, assign to me / partner / both, due date + optional time with quick picks, grouped (overdue, today, next 7 days …), linked to a company and its contact person, add to Google Calendar, share. Companies have a "Todo" button for follow-ups |
 | Contacts | People (property management, architect …) plus all companies, A–Z, searchable |
 | Documents | Upload once (drag & drop on the Mac), link to a trade, company or General entry or keep them internal, **tags**, **document date** (the day it was added; change it to the date in the document, or read it from PDF / photo metadata), filter by tag, period and source, sort by date or name, group by trade, tag, type or month |
+| Photos | **Photo folders** per room or construction phase with title, date, description, tags, trades and companies (shown on their pages). Add photos from the phone gallery or by drag & drop; they are shrunk to 3200 px (WebP where the browser can write it, else JPEG, location data removed) with a small preview. Viewer with swipe, zoom (double-click/-tap, pinch, scroll), captions and cover. Shared via Drive folders `Photos/<date> <title>` (script v4) |
 | General | Everything about the flat that isn't the renovation: property management, insurance, energy & internet, authorities, bank … with contract/policy numbers (tap to copy) and their own documents |
 | Links | Useful websites with tags, tag filter, sorting (A–Z, newest, website) and grouping (tag, trade) |
 | Tags | Select several documents or links and tag them at once; rename or delete a tag everywhere |
@@ -58,7 +59,7 @@ Every device keeps a full copy in the browser (IndexedDB), so the app works offl
 
 With **Google Drive sync** (*Settings → Google Drive sync*), a small Google Apps Script in your own
 Google account ([server/Code.gs](server/Code.gs)) stores everything in a `Project HMW` folder in your
-Drive: `hmw-data.json`, a `Documents/` folder and a daily backup. All devices sync with it,
+Drive: `hmw-data.json`, a `Documents/` folder, a `Photos/` folder (one sub-folder per photo folder) and a daily backup. All devices sync with it,
 including your partner's phone, which you connect with a link. Setup:
 [docs/SYNC-SETUP.md](docs/SYNC-SETUP.md).
 

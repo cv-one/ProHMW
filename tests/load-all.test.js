@@ -14,10 +14,10 @@ globalThis.self ??= globalThis;
 const log = globalThis.console?.log ? (...a) => console.log(...a) : (...a) => print(...a);
 
 const modules = [
-  'emitter', 'utils', 'db', 'prefs', 'model', 'store', 'i18n', 'router', 'ui', 'icons', 'sync', 'updates',
+  'emitter', 'utils', 'db', 'prefs', 'model', 'store', 'i18n', 'router', 'ui', 'icons', 'sync', 'updates', 'photos',
   'components/common', 'components/tags', 'components/forms', 'components/layout', 'components/palette',
   'views/home', 'views/trade', 'views/company', 'views/waiting', 'views/todos', 'views/calendar',
-  'views/contacts', 'views/docs', 'views/links', 'views/general', 'views/notes', 'views/settings', 'views/more',
+  'views/contacts', 'views/docs', 'views/links', 'views/general', 'views/notes', 'views/settings', 'views/more', 'views/photos',
 ];
 let bad = 0;
 for (const m of modules) {

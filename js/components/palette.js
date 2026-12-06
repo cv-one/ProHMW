@@ -7,7 +7,7 @@ import { setPrefs, resolvedTheme } from '../prefs.js';
 import { go } from '../router.js';
 import { setPalette } from '../ui.js';
 import { matches, cx, download, todayStr } from '../utils.js';
-import { editCompany, editTodo, editContact, editTrade, editLink } from './forms.js';
+import { editCompany, editTodo, editContact, editTrade, editLink, editAlbum } from './forms.js';
 import { checkForUpdatesNow } from '../updates.js';
 
 function buildItems() {
@@ -20,6 +20,7 @@ function buildItems() {
     cmd(t('contact.new'), 'plus', () => editContact(null)),
     cmd(t('trade.new'), 'plus', () => editTrade(null)),
     cmd(t('links.new'), 'plus', () => editLink(null)),
+    cmd(t('photos.newAlbum'), 'plus', () => editAlbum(null)),
     cmd(t('general.new'), 'plus', () => editContact(null, { category: 'management' })),
     cmd(t('palette.toggleTheme'), 'moon', () => setPrefs({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' })),
     cmd(t('palette.switchLang'), 'globe', () => setLang(lang() === 'de' ? 'en' : 'de')),
@@ -32,6 +33,7 @@ function buildItems() {
     nav(t('nav.general'), 'key', '/general', t('palette.view')),
     nav(t('nav.contacts'), 'contacts', '/contacts', t('palette.view')),
     nav(t('nav.docs'), 'docs', '/docs', t('palette.view')),
+    nav(t('nav.photos'), 'image', '/photos', t('palette.view')),
     nav(t('nav.links'), 'link', '/links', t('palette.view')),
     nav(t('nav.notes'), 'notes', '/notes', t('palette.view')),
     nav(t('nav.settings'), 'settings', '/settings', t('palette.view')),
@@ -40,6 +42,7 @@ function buildItems() {
     ...store.list('contacts').map((x) => ({ kind: x.category ? t('gcat.' + x.category) : t('common.contact'), label: x.name, icon: x.category ? 'key' : 'user', extra: [x.role, x.org, x.person, x.number, x.phone, x.email].join(' '), run: () => editContact(x.id) })),
     ...store.list('links').map((x) => ({ kind: t('common.link'), label: x.title || x.url, icon: 'link', extra: [x.url, ...(x.tags || [])].join(' '), run: () => window.open(x.url, '_blank', 'noopener') })),
     ...store.list('notes').map((x) => nav(x.title || t('notes.untitled'), 'note', '/note/' + x.id, t('common.note'))),
+    ...store.albumsSorted().map((x) => ({ ...nav(x.title, 'image', '/album/' + x.id, t('photos.album')), extra: [x.notes, ...(x.tags || [])].join(' ') })),
     ...store.openTodos().map((x) => ({ kind: t('common.todo'), label: x.title, icon: 'todos', run: () => editTodo(x.id) })),
   ];
 }

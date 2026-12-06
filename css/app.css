@@ -763,6 +763,63 @@ button.chip.tag { cursor: pointer; }
 .cal-info svg { flex: none; }
 .cal-check { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
+/* ---------------- photos ---------------- */
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.album-grid.compact { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.album-card { display: flex; flex-direction: column; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; color: inherit; text-decoration: none !important; }
+.album-card:hover { border-color: var(--border-strong); background: var(--hover); }
+.album-cover { display: block; aspect-ratio: 4 / 3; background: var(--bg-3); overflow: hidden; }
+.album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.album-info { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 12px; min-width: 0; }
+.album-card.compact .album-info { padding: 7px 9px 9px; }
+.album-title { font-weight: 600; color: var(--fg-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-card.compact .album-title { font-size: 12px; }
+.album-links { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 3px; }
+.album-meta { margin: -6px 0 16px; display: grid; gap: 8px; }
+.album-notes { margin: 0; white-space: pre-wrap; color: var(--fg); max-width: 760px; }
+.ph-placeholder { display: grid; place-items: center; width: 100%; height: 100%; color: var(--fg-muted); background: var(--bg-3); }
+.ph-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--fg-muted); }
+.ph-bar { flex: 0 1 260px; height: 6px; border-radius: 3px; background: var(--bg-3); overflow: hidden; }
+.ph-bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.photo-cell { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; cursor: zoom-in; background: var(--bg-3); }
+.photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .15s; }
+.photo-cell:hover img { transform: scale(1.03); }
+.photo-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.photo-cell.selected { box-shadow: inset 0 0 0 3px var(--accent); }
+.photo-cell.selected img { opacity: .75; }
+.photo-check { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid #fff; background: rgba(0, 0, 0, .25); color: #fff; }
+.photo-cell.selected .photo-check { background: var(--accent); }
+.photo-badge { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; }
+.photo-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 7px 5px; font-size: 11px; color: #fff; text-align: left;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .6)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* viewer: always dark, whatever the theme */
+.lightbox { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: #0c0b0a; color: #eee;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); animation: fade .12s ease-out; }
+.lb-top, .lb-bottom { display: flex; align-items: center; gap: 4px; padding: 8px 10px; flex: none; }
+.lb-bottom { gap: 12px; padding: 8px 14px 12px; }
+.lb-count { font-size: 13px; color: #bbb; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.lb-btn { width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: #ddd; cursor: pointer; }
+.lb-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .1); color: #fff; }
+.lb-btn:disabled { opacity: .45; cursor: default; }
+.lb-btn.on { color: var(--link); opacity: 1; }
+.lb-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.lb-img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; }
+.lb-img.loading { filter: blur(2px); }
+.lb-msg { color: #bbb; text-align: center; padding: 0 24px; }
+.lb-msg-bottom { position: absolute; bottom: 8px; left: 0; right: 0; }
+.lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 6px; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .35); color: #fff; cursor: pointer; opacity: .7; }
+.lb-nav:hover { opacity: 1; background: rgba(0, 0, 0, .55); }
+.lb-prev { left: 10px; }
+.lb-next { right: 10px; }
+.lb-caption { flex: 1; min-width: 0; background: rgba(255, 255, 255, .08) !important; border: 1px solid transparent; color: #fff; border-radius: 6px; padding: 7px 10px; font: inherit; }
+.lb-caption::placeholder { color: #999; }
+.lb-caption:focus { border-color: var(--focus); outline: none; }
+.lb-info { font-size: 12px; color: #aaa; white-space: nowrap; }
+
 @media (max-width: 760px) {
   /* documents: name + actions on the first line, trade/company chips below */
   .doc-row { flex-wrap: wrap; }
@@ -853,4 +910,11 @@ button.chip.tag { cursor: pointer; }
   .entry .entry-icon { width: 26px; height: 26px; }
   .entry-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
   .type-picker .type-btn span { font-size: 13px; }
+  .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .album-info { padding: 8px 10px 10px; }
+  .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .photo-cell { border-radius: 0; }
+  .lb-nav { display: none; }
+  .lb-bottom { flex-direction: column; align-items: stretch; gap: 6px; }
+  .lb-info { text-align: center; }
 }

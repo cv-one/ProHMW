@@ -77,6 +77,18 @@ function SyncSection() {
         </ol>
       </div>
     </div>`}
+    ${!sync.sync.outdated && sync.sync.version > 0 && sync.sync.version < sync.PHOTOS_NEEDED && html`<div class="card warn-card" style="margin-top:12px">
+      <${Icon} name="image" size=${16} />
+      <div>
+        <strong>${t('photos.updateTitle')}</strong>
+        <p class="small">${t('photos.updateText')}</p>
+        <ol class="sync-steps small">
+          <li>${t('sync.outdatedStep1')} <${Btn} small icon="copy" label=${t('sync.copyScript')} onClick=${copyScript} /></li>
+          <li>${t('sync.outdatedStep2')}</li>
+          <li>${t('sync.outdatedStep3')}</li>
+        </ol>
+      </div>
+    </div>`}
     <div class="button-row" style="margin-top:12px">
       <${Btn} icon="refresh" label=${t('sync.syncNow')} onClick=${() => sync.syncNow()} disabled=${st === 'syncing'} />
       ${sync.sync.folderUrl && html`<${Btn} icon="external" label=${t('sync.openFolder')} href=${sync.sync.folderUrl} target="_blank" />`}

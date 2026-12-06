@@ -296,6 +296,42 @@ test('document dates: read from PDF/EXIF bytes, periods, month groups, origin', 
 
 /* ---------------- i18n ---------------- */
 
+const photos = await import('../js/photos.js');
+
+test('photos: size on import, date taken, folder names', () => {
+  eq(photos.fitSize(4080, 3072, photos.PHOTO_MAX), { w: 3200, h: 2409 }, 'Pixel photo, landscape');
+  eq(photos.fitSize(3072, 4080, photos.PHOTO_MAX), { w: 2409, h: 3200 }, 'portrait');
+  eq(photos.fitSize(1200, 900, photos.PHOTO_MAX), { w: 1200, h: 900 }, 'never enlarged');
+  eq(photos.fitSize(3200, 2409, photos.THUMB_MAX), { w: 640, h: 482 }, 'preview');
+  eq(photos.photoTakenAt('Exif..2026:12:06 14:31:05..2026:12:06 14:30:59..'), '2026-12-06T14:30', 'earliest EXIF date');
+  eq(photos.photoTakenAt('1980:01:01 00:00:00 2026:13:01 10:00:00'), '', 'implausible dates ignored');
+  ok(photos.isImageFile({ name: 'IMG_1.HEIC', type: '' }) && photos.isImageFile({ name: 'x', type: 'image/png' }), 'images');
+  ok(!photos.isImageFile({ name: 'Angebot.pdf', type: 'application/pdf' }), 'no PDFs');
+  eq(store.albumFolderName({ title: 'Bad: Abbruch/Rohbau', date: '2026-12-08' }), '2026-12-08 Bad- Abbruch-Rohbau', 'same as the script');
+  eq(store.albumFolderName({ title: '  ' }), 'Album');
+});
+
+test('photo folders: order, cover, links, delete with photos', () => {
+  const tr = store.tradesSorted()[0];
+  const co = store.create('companies', { name: 'Fliesen Huber', tradeIds: [tr.id] });
+  const a1 = store.create('albums', { title: 'Bad – Abbruch', date: '2026-11-02', tradeIds: [tr.id], companyIds: [], tags: [] });
+  const a2 = store.create('albums', { title: 'Bad – Fliesen', date: '2026-12-01', tradeIds: [], companyIds: [co.id], tags: ['Fortschritt'] });
+  eq(store.albumsSorted().slice(0, 2).map((a) => a.id), [a2.id, a1.id], 'newest first');
+  const p2 = store.create('photos', { albumId: a1.id, taken: '2026-11-02T10:05', name: 'b.webp' });
+  const p1 = store.create('photos', { albumId: a1.id, taken: '2026-11-02T09:00', name: 'a.webp' });
+  eq(store.photosOf(a1.id).map((p) => p.id), [p1.id, p2.id], 'in the order taken');
+  eq(store.albumCover(a1).id, p1.id, 'first photo is the cover');
+  store.update('albums', a1.id, { coverId: p2.id });
+  eq(store.albumCover(store.get('albums', a1.id)).id, p2.id, 'chosen cover');
+  eq(store.albumsFor({ tradeId: tr.id }).map((a) => a.id), [a1.id]);
+  eq(store.albumsFor({ companyId: co.id }).map((a) => a.id), [a2.id]);
+  ok(store.tagNames('albums').includes('Fortschritt'), 'tags per collection');
+  store.remove('albums', a1.id);
+  ok(!store.get('photos', p1.id) && !store.get('photos', p2.id), 'photos go with their folder');
+  ok(store.getState().photos[p1.id].deleted, 'as tombstones');
+  eq(store.photosOf(a1.id), []);
+});
+
 test('every t() key used in the code exists in both languages', () => {
   const used = globalThis.__usedKeys || [];
   ok(used.length > 100 || !globalThis.__usedKeys, 'key list looks incomplete: ' + used.length);
