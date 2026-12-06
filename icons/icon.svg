@@ -4,7 +4,7 @@
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#7fa3c8"/>
-      <stop offset=".75" stop-color="#d3dfe6"/>
+      <stop offset=".8" stop-color="#d6e0e5"/>
     </linearGradient>
     <linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#9cc163"/>
@@ -19,40 +19,68 @@
       <rect x="7" y="7" width="46" height="42" fill="#5f84a6"/>
       <rect x="28" y="7" width="4" height="42" fill="#fdf8f2"/>
     </symbol>
+    <symbol id="aw" viewBox="0 0 36 28">
+      <rect width="36" height="28" rx="2" fill="#fdf8f2"/>
+      <rect x="5" y="5" width="26" height="18" fill="#7f9db8"/>
+    </symbol>
   </defs>
   <!-- sky -->
   <rect width="512" height="512" fill="url(#sky)"/>
-  <!-- the house -->
-  <rect x="86" y="118" width="340" height="22" rx="3" fill="#fbf4ec"/>
-  <rect x="98" y="140" width="316" height="262" fill="#f2c19a"/>
-  <rect x="384" y="140" width="30" height="262" fill="#e5aa80"/>
-  <use href="#w" x="124" y="164" width="60" height="56"/><use href="#w" x="226" y="164" width="60" height="56"/><use href="#w" x="328" y="164" width="60" height="56"/>
-  <use href="#w" x="124" y="244" width="60" height="56"/><use href="#w" x="328" y="244" width="60" height="56"/>
-  <use href="#w" x="124" y="324" width="60" height="56"/><use href="#w" x="226" y="324" width="60" height="56"/><use href="#w" x="328" y="324" width="60" height="56"/>
-  <!-- our flat: the lit window in the middle -->
-  <circle cx="256" cy="272" r="70" fill="url(#glow)"/>
-  <rect x="226" y="244" width="60" height="56" rx="3" fill="#fdf8f2"/>
-  <rect x="233" y="251" width="46" height="42" fill="#ffc350"/>
-  <rect x="254" y="251" width="4" height="42" fill="#fdf8f2"/>
-  <!-- balconies -->
-  <g fill="#7a828a"><rect x="112" y="196" width="84" height="26"/><rect x="112" y="276" width="84" height="26"/><rect x="112" y="356" width="84" height="26"/></g>
-  <g fill="#555d65"><rect x="112" y="193" width="84" height="5"/><rect x="112" y="273" width="84" height="5"/><rect x="112" y="353" width="84" height="5"/></g>
-  <!-- garages -->
-  <rect x="98" y="402" width="316" height="40" fill="#c4b7ab"/>
-  <g fill="#5d7a9b"><rect x="112" y="410" width="54" height="32"/><rect x="180" y="410" width="54" height="32"/><rect x="248" y="410" width="54" height="32"/><rect x="316" y="410" width="54" height="32"/></g>
-  <!-- lawn -->
-  <path d="M0 426C140 410 330 416 512 432V512H0Z" fill="url(#lawn)"/>
-  <!-- spruce -->
-  <rect x="64" y="410" width="16" height="44" fill="#5a4334"/>
-  <path d="M72 120 112 214H96L136 314H116L156 424H-12L28 314H8L48 214H32Z" fill="#3f7356"/>
-  <path d="M72 120 112 214H96L136 314H116L156 424H72Z" fill="#2c573f"/>
-  <!-- autumn tree -->
-  <ellipse cx="420" cy="470" rx="50" ry="9" fill="#4a7a3a" opacity=".45"/>
-  <rect x="414" y="350" width="12" height="122" fill="#6a4630"/>
-  <circle cx="420" cy="262" r="38" fill="#e8822f"/>
-  <circle cx="392" cy="318" r="42" fill="#f29c42"/>
-  <circle cx="448" cy="316" r="40" fill="#d2651f"/>
-  <circle cx="420" cy="368" r="44" fill="#e8822f"/>
-  <g fill="#fbbf6a"><circle cx="408" cy="250" r="11"/><circle cx="380" cy="306" r="12"/><circle cx="408" cy="356" r="12"/></g>
+  <!-- the house (goes on to the left) -->
+  <rect x="120" y="74" width="6" height="28" fill="#a59e97"/>
+  <rect x="290" y="80" width="6" height="22" fill="#a59e97"/>
+  <rect x="-160" y="98" width="500" height="8" fill="#fbf4ec"/>
+  <rect x="-160" y="106" width="496" height="44" fill="#f6d8c0"/>
+  <use href="#aw" x="-80" y="114" width="36" height="28"/><use href="#aw" x="12" y="114" width="36" height="28"/><use href="#aw" x="104" y="114" width="36" height="28"/><use href="#aw" x="196" y="114" width="36" height="28"/><use href="#aw" x="288" y="114" width="36" height="28"/>
+  <rect x="-160" y="132" width="522" height="18" fill="#e6edf1" opacity=".9"/>
+  <rect x="-160" y="131" width="522" height="3" fill="#b4c0c8"/>
+  <rect x="-160" y="150" width="524" height="8" fill="#fbf4ec"/>
+  <rect x="-160" y="158" width="520" height="236" fill="#f2c19a"/>
+  <rect x="344" y="158" width="16" height="236" fill="#e3a87e"/>
+  <g>
+    <use href="#w" x="-112" y="176" width="56" height="52"/><use href="#w" x="-20" y="176" width="56" height="52"/><use href="#w" x="72" y="176" width="56" height="52"/><use href="#w" x="164" y="176" width="56" height="52"/><use href="#w" x="270" y="176" width="56" height="52"/>
+    <use href="#w" x="-112" y="252" width="56" height="52"/><use href="#w" x="-20" y="252" width="56" height="52"/><use href="#w" x="72" y="252" width="56" height="52"/><use href="#w" x="270" y="252" width="56" height="52"/>
+    <use href="#w" x="-112" y="328" width="56" height="52"/><use href="#w" x="-20" y="328" width="56" height="52"/><use href="#w" x="72" y="328" width="56" height="52"/><use href="#w" x="164" y="328" width="56" height="52"/><use href="#w" x="270" y="328" width="56" height="52"/>
+  </g>
+  <!-- our flat: the lit window -->
+  <circle cx="192" cy="278" r="66" fill="url(#glow)"/>
+  <rect x="164" y="252" width="56" height="52" rx="3" fill="#fdf8f2"/>
+  <rect x="171" y="259" width="42" height="38" fill="#ffc350"/>
+  <rect x="190" y="259" width="4" height="38" fill="#fdf8f2"/>
+  <!-- balconies on the right -->
+  <g fill="#7a828a"><rect x="256" y="204" width="90" height="28"/><rect x="256" y="280" width="90" height="28"/><rect x="256" y="356" width="90" height="28"/></g>
+  <g fill="#4f575f"><rect x="254" y="200" width="94" height="6"/><rect x="254" y="276" width="94" height="6"/><rect x="254" y="352" width="94" height="6"/></g>
+  <!-- garages under the house -->
+  <rect x="-160" y="394" width="520" height="48" fill="#c6b9ad"/>
+  <g fill="#5d7a9b">
+    <rect x="-96" y="404" width="60" height="38"/><rect x="-24" y="404" width="60" height="38"/><rect x="48" y="404" width="60" height="38"/>
+    <rect x="120" y="404" width="60" height="38"/><rect x="192" y="404" width="60" height="38"/><rect x="264" y="404" width="60" height="38"/>
+  </g>
+  <!-- lower garages on the right, stairs up to the courtyard -->
+  <rect x="360" y="384" width="300" height="58" fill="#cdc1b5"/>
+  <rect x="360" y="380" width="300" height="6" fill="#b3a79b"/>
+  <g fill="#5d7a9b"><rect x="452" y="404" width="60" height="38"/><rect x="524" y="404" width="60" height="38"/></g>
+  <path d="M368 442V434H376V426H384V418H392V410H400V402H408V394H416V386H440V442Z" fill="#a99c90"/>
+  <g stroke="#4f575f" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M370 414 440 356H660"/>
+    <path d="M470 356V382M500 356V382M530 356V382M560 356V382"/>
+  </g>
+  <!-- courtyard tree -->
+  <rect x="482" y="300" width="12" height="82" fill="#5a4334"/>
+  <circle cx="486" cy="236" r="46" fill="#3f7356"/>
+  <circle cx="452" cy="292" r="40" fill="#2f5e43"/>
+  <circle cx="512" cy="292" r="44" fill="#2f5e43"/>
+  <circle cx="478" cy="270" r="22" fill="#5a8c63"/>
+  <!-- footpath and lawn -->
+  <rect x="-160" y="442" width="820" height="14" fill="#d8d1c8"/>
+  <path d="M-160 424C40 424 170 446 280 458 380 468 520 462 660 458V700H-160Z" fill="url(#lawn)"/>
+  <!-- autumn tree in front -->
+  <ellipse cx="70" cy="476" rx="50" ry="9" fill="#4a7a3a" opacity=".45"/>
+  <rect x="64" y="340" width="12" height="138" fill="#6a4630"/>
+  <circle cx="70" cy="238" r="38" fill="#e8822f"/>
+  <circle cx="42" cy="294" r="42" fill="#f29c42"/>
+  <circle cx="98" cy="296" r="40" fill="#d2651f"/>
+  <circle cx="70" cy="350" r="44" fill="#e8822f"/>
+  <g fill="#fbbf6a"><circle cx="58" cy="226" r="11"/><circle cx="30" cy="282" r="12"/><circle cx="58" cy="338" r="12"/></g>
   </g>
 </svg>
