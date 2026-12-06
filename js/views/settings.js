@@ -9,6 +9,7 @@ import { toast, ui } from '../ui.js';
 import { download, pickFiles, todayStr, fileSize, copyText, mailtoHref } from '../utils.js';
 import { ViewHeader, Section, Btn, Field, Segmented, confirmDialog } from '../components/common.js';
 import { applyUpdate } from '../components/layout.js';
+import { UPDATE_MODES, updateMode, checkForUpdatesNow } from '../updates.js';
 
 /** Copies the current server script (to paste into the Apps Script editor). */
 async function copyScript() {
@@ -274,6 +275,12 @@ export function SettingsView() {
     <${Section} title=${t('settings.about')}>
       <p>Project HMW <strong>v${self.HMW_VERSION}</strong>
         ${ui.update ? html` · <button class="link-btn" onClick=${applyUpdate}>${t('update.short')}</button>` : ''}</p>
+      <div class="form-grid">
+        <${Field} label=${t('update.mode')} class="span2" group hint=${t('update.modeHint.' + updateMode())}>
+          <${Segmented} value=${updateMode()} onChange=${(v) => setPrefs({ updateCheck: v })} options=${UPDATE_MODES.map((m) => ({ value: m, label: t('update.mode.' + m) }))} />
+        <//>
+      </div>
+      <div class="button-row"><${Btn} icon="refresh" label=${t('update.check')} onClick=${checkForUpdatesNow} /></div>
       <p class="hint">${t('settings.shortcuts')}</p>
       <div class="changelog">${(self.HMW_RELEASES || []).map((r) => html`<div class="release">
         <div class="strong">v${r.version} <span class="muted small">${fmtDate(r.date)}</span></div>

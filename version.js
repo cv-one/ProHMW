@@ -10,13 +10,15 @@ self.HMW_RELEASES = [
       'New trade "Planning & advice" (e.g. pollutant surveys, architects, consultants); added once to existing projects',
       'Clicking next to a window, Escape or ✕ no longer loses what you typed: the app asks whether to discard it',
       'New highlight colour: moss green instead of blue',
-      'Updates show up sooner on the Mac too (checked when you switch to the app window and every 10 minutes)',
+      'Settings → About: choose when to look for updates (automatically or only on start) and "Check for updates" (also in ⌘K)',
+      'Automatic mode also checks when you switch back to the app window (Mac), and syncs then if the last sync is 15+ minutes old',
     ],
     de: [
       'Neues Gewerk „Planung & Beratung“ (z. B. Schadstoff-/Asbestanalyse, Architekt:innen, Beratung); wird bestehenden Projekten einmal hinzugefügt',
       'Klick neben ein Fenster, Esc oder ✕ verwirft Eingaben nicht mehr ungefragt: die App fragt zuerst nach',
       'Neue Akzentfarbe: Moosgrün statt Blau',
-      'Updates erscheinen auch am Mac schneller (Prüfung beim Wechsel ins App-Fenster und alle 10 Minuten)',
+      'Einstellungen → Über: wann nach Updates gesucht wird (automatisch oder nur beim Start) und „Nach Updates suchen“ (auch über ⌘K)',
+      'Automatisch prüft auch beim Zurückwechseln ins App-Fenster (Mac) und synchronisiert dann, wenn der letzte Sync 15+ Minuten her ist',
     ],
   },
   {

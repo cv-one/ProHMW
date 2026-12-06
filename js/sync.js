@@ -69,6 +69,8 @@ export async function init({ auto = true } = {}) {
   store.localChanged.on(syncSoon);
   globalThis.document?.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   globalThis.addEventListener?.('online', () => syncNow());
+  // Back to the app window (desktop windows stay "visible", and timers pause while the Mac sleeps).
+  globalThis.addEventListener?.('focus', () => { if (!cfg?.lastSync || Date.now() - Date.parse(cfg.lastSync) > 15 * 60 * 1000) syncNow(); });
   setInterval(() => { if (!globalThis.document?.hidden) syncNow(); }, 90 * 1000);
   syncNow();
 }

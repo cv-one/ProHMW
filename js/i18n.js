@@ -457,6 +457,15 @@ const D = {
 
   // updates
   'update.short': ['Update available', 'Update verfügbar'],
+  'update.check': ['Check for updates', 'Nach Updates suchen'],
+  'update.found': ['A new version is being loaded…', 'Eine neue Version wird geladen…'],
+  'update.none': ['You have the latest version (v{v}).', 'Du hast die neueste Version (v{v}).'],
+  'update.error': ['Could not check for updates (offline?).', 'Konnte nicht nach Updates suchen (offline?).'],
+  'update.mode': ['Look for updates (this device)', 'Nach Updates suchen (dieses Gerät)'],
+  'update.mode.auto': ['Automatically', 'Automatisch'],
+  'update.mode.start': ['Only on start', 'Nur beim Start'],
+  'update.modeHint.auto': ['On start, every 30 minutes while open, and when you switch back to the app if the last check is 15+ minutes ago.', 'Beim Start, alle 30 Minuten solange offen, und beim Zurückwechseln zur App, wenn die letzte Prüfung mindestens 15 Minuten her ist.'],
+  'update.modeHint.start': ['Only when the app starts. "Check for updates" (also in ⌘K) checks right away.', 'Nur beim Start der App. „Nach Updates suchen“ (auch über ⌘K) prüft sofort.'],
   'update.title': ['New version {v} available', 'Neue Version {v} verfügbar'],
   'update.later': ['Later', 'Später'],
   'update.reload': ['Update now', 'Jetzt aktualisieren'],

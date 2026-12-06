@@ -14,7 +14,7 @@ globalThis.self ??= globalThis;
 const log = globalThis.console?.log ? (...a) => console.log(...a) : (...a) => print(...a);
 
 const modules = [
-  'emitter', 'utils', 'db', 'prefs', 'model', 'store', 'i18n', 'router', 'ui', 'icons', 'sync',
+  'emitter', 'utils', 'db', 'prefs', 'model', 'store', 'i18n', 'router', 'ui', 'icons', 'sync', 'updates',
   'components/common', 'components/tags', 'components/forms', 'components/layout', 'components/palette',
   'views/home', 'views/trade', 'views/company', 'views/waiting', 'views/todos', 'views/calendar',
   'views/contacts', 'views/docs', 'views/links', 'views/general', 'views/notes', 'views/settings', 'views/more',

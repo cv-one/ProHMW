@@ -3,7 +3,8 @@ import { html, render, useReducer, useEffect, useRef, Component } from './vendor
 import * as store from './store.js';
 import { prefsChanged, getPrefs, setPrefs, applyTheme } from './prefs.js';
 import { routeChanged, currentRoute, go } from './router.js';
-import { uiChanged, ui, setPalette, setUpdate, closeModal } from './ui.js';
+import { uiChanged, ui, setPalette, closeModal } from './ui.js';
+import { registerServiceWorker } from './updates.js';
 import { t } from './i18n.js';
 import * as sync from './sync.js';
 import { toast } from './ui.js';
@@ -107,51 +108,6 @@ addEventListener('keydown', (e) => {
 });
 
 /* ---------------- service worker: offline + updates ---------------- */
-
-function askReleases(worker) {
-  return new Promise((resolve) => {
-    const ch = new MessageChannel();
-    ch.port1.onmessage = (ev) => resolve(ev.data);
-    worker.postMessage('releases', [ch.port2]);
-    setTimeout(() => resolve(null), 3000);
-  });
-}
-
-function registerServiceWorker() {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
-    const offer = async (worker) => {
-      if (!worker || !navigator.serviceWorker.controller) return; // first install: nothing to update
-      setUpdate({ worker, releases: await askReleases(worker) });
-    };
-    if (reg.waiting) offer(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
-    });
-    // Check for a new version on start, when the app comes back to the foreground, when its
-    // window gets focus (a desktop app window usually stays "visible" while you use other
-    // apps), when the connection returns, and every 10 minutes – at most once a minute.
-    let lastCheck = Date.now();
-    const check = () => {
-      if (document.hidden || Date.now() - lastCheck < 60 * 1000) return;
-      lastCheck = Date.now();
-      reg.update().catch(() => {});
-    };
-    document.addEventListener('visibilitychange', check);
-    addEventListener('focus', check);
-    addEventListener('online', check);
-    setInterval(check, 10 * 60 * 1000);
-  }).catch((err) => console.warn('SW registration failed', err));
-
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) return;
-    reloading = true;
-    store.flush();
-    location.reload();
-  });
-}
 
 /* ---------------- invite link: #/connect?u=<script url>&k=<key> ---------------- */
 

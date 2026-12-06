@@ -15,6 +15,7 @@ const defaults = {
   docsSort: 'new',     // documents page: 'new' | 'old' | 'name'
   linksSort: 'name',   // links page: 'name' | 'new' | 'site'
   linksGroup: 'none',  // links page: 'none' | 'tag' | 'trade'
+  updateCheck: 'auto', // look for app updates: 'auto' (start, every 30 min, on return after 15 min) | 'start'
   calView: 'month',    // calendar page: 'month' | 'list'
   calHide: ['log'],    // calendar page: hidden kinds/sources (todo, appointment, deadline, log, internal, synced, other)
 };
