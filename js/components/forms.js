@@ -561,6 +561,24 @@ function AlbumForm({ album, defaults, close }) {
   </form>`;
 }
 
+/** Tags of one photo (e.g. the room or what it shows). */
+export const editPhotoTags = (id) =>
+  openModal((close) => html`<${PhotoTagsForm} photo=${store.get('photos', id)} close=${close} />`);
+
+function PhotoTagsForm({ photo, close }) {
+  const [tags, setTags] = useState(photo.tags || []);
+  const [draft, setDraft] = useState('');
+  const known = store.tagNames('photos');
+  const save = (e) => { e.preventDefault(); close(store.update('photos', photo.id, { tags: withDraft(tags, draft, known) })); };
+  return html`<form onSubmit=${save}>
+    <${Dialog} title=${t('photos.tagsTitle')} onClose=${() => close()} footer=${html`<${Footer} onCancel=${() => close()} />`}>
+      <${Field} label=${t('tags.label')} group hint=${t('photos.tagsHint')}>
+        <${TagInput} value=${tags} onChange=${setTags} draft=${draft} setDraft=${setDraft} known=${known} suggestions=${tagSuggestions('photos')} />
+      <//>
+    <//>
+  </form>`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Link                                                                */
 /* ------------------------------------------------------------------ */

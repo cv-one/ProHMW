@@ -17,6 +17,7 @@ const defaults = {
   linksSort: 'name',   // links page: 'name' | 'new' | 'site'
   linksGroup: 'none',  // links page: 'none' | 'tag' | 'trade'
   updateCheck: 'auto', // look for app updates: 'auto' (start, every 30 min, on return after 15 min) | 'start'
+  photosMode: 'albums', // photos page: 'albums' (folders) | 'photos' (all photos)
   calView: 'month',    // calendar page: 'month' | 'list'
   calHide: ['log'],    // calendar page: hidden kinds/sources (todo, appointment, deadline, log, internal, synced, other)
 };

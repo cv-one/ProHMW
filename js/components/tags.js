@@ -10,7 +10,8 @@ import { cx, fold } from '../utils.js';
 import { Dialog, Btn, Field, confirmDialog } from './common.js';
 
 /** Default suggestions per collection (a comma-separated i18n string). */
-export const tagSuggestions = (col) => (col === 'links' ? t('links.tagSuggestions') : col === 'albums' ? t('photos.tagSuggestions') : t('docs.tagSuggestions')).split(',');
+export const tagSuggestions = (col) => (col === 'links' ? t('links.tagSuggestions') : col === 'albums' ? t('photos.tagSuggestions')
+  : col === 'photos' ? t('photos.photoTagSuggestions') : t('docs.tagSuggestions')).split(',');
 
 /** Adds what's still typed in a TagInput to its tags. */
 export const withDraft = (tags, draft, known) => store.normalizeTags([...tags, ...draft.split(',')], known);
@@ -43,9 +44,12 @@ export function TagInput({ value, onChange, draft, setDraft, known, suggestions 
   </div>`;
 }
 
-/** The tag filter above a list. `active`: selected tags (an item must have all of them). */
-export function TagBar({ col, active, onChange }) {
-  const tags = store.tagCounts(col);
+/**
+ * The tag filter above a list. `active`: selected tags (an item must have all of them).
+ * `items`: count only these (e.g. the photos of one folder) instead of the whole collection.
+ */
+export function TagBar({ col, active, onChange, items }) {
+  const tags = items ? store.tagCountsOf(items) : store.tagCounts(col);
   if (!tags.length) return null;
   const toggle = (tag) => onChange(active.includes(tag) ? active.filter((x) => x !== tag) : [...active, tag]);
   return html`<div class="tag-bar" role="group" aria-label=${t('tags.filter')}>

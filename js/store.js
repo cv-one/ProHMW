@@ -358,9 +358,12 @@ export function normalizeTags(tags, known = []) {
 /* ---------------- queries ---------------- */
 
 /** Tags of a collection ('documents', 'links') with how often they're used, most used first. */
-export function tagCounts(col) {
+export const tagCounts = (col) => tagCountsOf(list(col));
+
+/** Tags of some items with how often they're used, most used first. */
+export function tagCountsOf(items) {
   const counts = new Map();
-  for (const x of list(col)) for (const tag of x.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+  for (const x of items) for (const tag of x.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 export const tagNames = (col) => tagCounts(col).map((x) => x.tag);

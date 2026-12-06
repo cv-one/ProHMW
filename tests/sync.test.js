@@ -359,8 +359,8 @@ await test('photos: folder per photo folder, previews in batches, only our files
 
 await test('photos: the app uses them only with script v4', async () => {
   eq([sync.sync.version, sync.photosShared()], [4, true]);
-  // Let a sync that is still running finish (the fake transport only needs microtasks), then sync once.
-  const settle = async () => { for (let i = 0; i < 10000 && sync.sync.state === 'syncing'; i++) await null; await sync.syncNow(); };
+  // Let a sync that is still running finish, then sync once.
+  const settle = async () => { await sync.settled(); await sync.syncNow(); };
   await settle(); // a sync may still be running from before
   sync.setTransport(async (url, body) => { const res = viaPost(body); if (body.op === 'sync' || body.op === 'ping') res.version = 3; return res; });
   await settle();
@@ -369,6 +369,22 @@ await test('photos: the app uses them only with script v4', async () => {
   sync.setTransport(async (url, body) => viaPost(body));
   await settle();
   eq(sync.photosShared(), true);
+});
+
+await test('after an update, kinds of data the old version skipped are fetched once', async () => {
+  // Another device adds a photo folder; this device still ran an old version that didn't know
+  // photo folders: it skipped them but moved its revision past them.
+  await sync.settled(); // let a running sync finish
+  const r = server({ op: 'sync', key: KEY, since: 0, changes: { albums: [{ id: 'alb-old', title: 'Wohnzimmer', date: '2026-12-01', updatedAt: '2026-12-06T12:00:00.000Z' }] } });
+  const cfg = sync.configForTests();
+  cfg.rev = r.rev;
+  cfg.known = store.COLLECTIONS.filter((c) => c !== 'albums' && c !== 'photos');
+  await sync.syncNow();
+  eq(store.get('albums', 'alb-old')?.title, 'Wohnzimmer', 'fetched after the update');
+  eq(cfg.known, store.COLLECTIONS);
+  const before = cfg.rev;
+  await sync.syncNow();
+  eq(cfg.rev, before, 'only once');
 });
 
 await test('wrong key gives a clear error and keeps the device usable', async () => {

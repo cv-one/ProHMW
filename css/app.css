@@ -806,7 +806,8 @@ button.chip.tag { cursor: pointer; }
 .lb-btn:disabled { opacity: .45; cursor: default; }
 .lb-btn.on { color: var(--link); opacity: 1; }
 .lb-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-.lb-img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; }
+/* fills the stage; object-fit shows the whole photo, portrait or landscape, at any window size */
+.lb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; }
 .lb-img.loading { filter: blur(2px); }
 .lb-msg { color: #bbb; text-align: center; padding: 0 24px; }
 .lb-msg-bottom { position: absolute; bottom: 8px; left: 0; right: 0; }
@@ -818,7 +819,11 @@ button.chip.tag { cursor: pointer; }
 .lb-caption { flex: 1; min-width: 0; background: rgba(255, 255, 255, .08) !important; border: 1px solid transparent; color: #fff; border-radius: 6px; padding: 7px 10px; font: inherit; }
 .lb-caption::placeholder { color: #999; }
 .lb-caption:focus { border-color: var(--focus); outline: none; }
-.lb-info { font-size: 12px; color: #aaa; white-space: nowrap; }
+.lb-info { font-size: 12px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-info a { color: #ddd; }
+.lb-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.lb-tag { border: 0; border-radius: 10px; padding: 3px 9px; font: inherit; font-size: 12px; background: rgba(255, 255, 255, .12); color: #eee; cursor: pointer; }
+.lb-tag:hover { background: rgba(255, 255, 255, .2); }
 
 @media (max-width: 760px) {
   /* documents: name + actions on the first line, trade/company chips below */

@@ -40,6 +40,10 @@ const set = (patch) => { Object.assign(sync, patch); syncChanged.emit(); };
 const save = () => kvSet('sync', cfg);
 
 export const isConnected = () => !!cfg;
+/** For tests: the stored sync state of this device. */
+export const configForTests = () => cfg;
+/** Resolves once no sync is running (including one queued while another ran). */
+export async function settled() { while (running) await running.catch(() => {}); }
 export const config = () => (cfg ? { url: cfg.url, key: cfg.key } : null);
 
 let triggersEnabled = true;
@@ -129,7 +133,10 @@ async function run({ first = false, serverHasData = false } = {}) {
     }
 
     const cursor = nowIso(); // anything edited from now on goes with the next sync
-    let res = await call({ op: 'sync', since: cfg.rev, changes: store.changesSince(cfg.cursor) });
+    // An older app version skipped kinds of data it didn't know yet (e.g. photo folders) but
+    // still moved on: after an update that brings new kinds, fetch everything once.
+    const newKinds = store.COLLECTIONS.some((c) => !(cfg.known || []).includes(c));
+    let res = await call({ op: 'sync', since: newKinds ? 0 : cfg.rev, changes: store.changesSince(cfg.cursor) });
     store.applyRemote(res.changes);
     const outdated = (res.version || 1) < SERVER_NEEDED;
     if (outdated) cfg.fullPush = true; // an old script drops what it doesn't know: send it again later
@@ -140,6 +147,7 @@ async function run({ first = false, serverHasData = false } = {}) {
       cfg.fullPush = false;
     }
     cfg.rev = res.rev;
+    cfg.known = [...store.COLLECTIONS];
     cfg.cursor = cursor;
     cfg.lastSync = nowIso();
     cfg.version = res.version || 1;

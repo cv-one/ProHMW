@@ -4,6 +4,22 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.9.1',
+    date: '2026-12-06',
+    en: [
+      'Fix: a device that was updated after a photo folder was created elsewhere now fetches it (and anything else an older version skipped) once',
+      'Photo viewer: portrait photos fit the window completely; two-finger scrolling moves a zoomed photo, pinch or ⌘ + scroll zooms, a sideways swipe goes to the next photo',
+      'Tags on single photos (e.g. Bathroom, Floor): in the viewer, or for several selected photos at once; filter by them in a folder',
+      'Photos: new view "All photos" across all folders, filtered by photo tag, trade or search',
+    ],
+    de: [
+      'Behoben: Ein Gerät, das erst nach dem Anlegen eines Fotoordners auf einem anderen Gerät aktualisiert wurde, holt ihn jetzt einmalig ab (und alles andere, was eine ältere Version übersprungen hat)',
+      'Großansicht: Hochformatfotos passen ganz ins Fenster; mit zwei Fingern scrollen verschiebt ein gezoomtes Foto, zwei Finger auseinander oder ⌘ + Scrollen zoomt, seitlich wischen geht zum nächsten Foto',
+      'Tags für einzelne Fotos (z. B. Bad, Boden): in der Großansicht oder für mehrere ausgewählte Fotos auf einmal; im Ordner danach filtern',
+      'Fotos: neue Ansicht „Alle Fotos“ über alle Ordner, nach Foto-Tag, Gewerk oder Suche gefiltert',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-06',
     en: [

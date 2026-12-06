@@ -7,11 +7,12 @@ import { Icon } from '../icons.js';
 import { t, fmtDate } from '../i18n.js';
 import * as store from '../store.js';
 import { toast, ui } from '../ui.js';
+import { getPrefs, setPrefs } from '../prefs.js';
 import { sync, isConnected, photosShared } from '../sync.js';
 import { pickFiles, matches, cx, fileSize, isMobile } from '../utils.js';
 import { ViewHeader, Empty, Btn, Section, Segmented, TradeChip, confirmDialog } from '../components/common.js';
-import { editAlbum } from '../components/forms.js';
-import { TagBar, activeTags } from '../components/tags.js';
+import { editAlbum, editPhotoTags } from '../components/forms.js';
+import { TagBar, activeTags, editTagsOf } from '../components/tags.js';
 import { addPhotos, thumbUrl, fullUrl, photosChanged } from '../photos.js';
 
 /** Re-render when previews arrive. */
@@ -75,18 +76,34 @@ function SyncHint({ album }) {
 
 /* ---------------- all folders ---------------- */
 
+const MODES = ['albums', 'photos'];
+const newestFirst = (a, b) => (b.taken || b.createdAt || '').localeCompare(a.taken || a.createdAt || '');
+
 export function PhotosView() {
   usePhotoUpdates();
   const [q, setQ] = useState('');
   const [trade, setTrade] = useState('all');
-  const [tagFilter, setTagFilter] = useState([]);
+  const [tagFilter, setTagFilter] = useState([]);     // folder tags
+  const [photoFilter, setPhotoFilter] = useState([]); // photo tags ("all photos")
+  const [open, setOpen] = useState(-1);
+  const mode = MODES.includes(getPrefs().photosMode) ? getPrefs().photosMode : 'albums';
   const all = store.albumsSorted();
   const active = activeTags('albums', tagFilter);
   const trades = store.tradesSorted().filter((tr) => all.some((a) => (a.tradeIds || []).includes(tr.id)));
-  const shown = all.filter((a) => (trade === 'all' || (a.tradeIds || []).includes(trade))
+  const inTrade = (a) => trade === 'all' || (a.tradeIds || []).includes(trade);
+  const shown = all.filter((a) => inTrade(a)
     && active.every((tag) => (a.tags || []).includes(tag))
     && matches(q, a.title, a.notes, ...(a.tags || []),
       ...(a.companyIds || []).map((id) => store.get('companies', id)?.name), ...(a.tradeIds || []).map((id) => store.get('trades', id)?.name)));
+  // "All photos": every photo across folders, newest first, by photo tag, folder, trade or text.
+  const activeP = activeTags('photos', photoFilter);
+  const shownPhotos = mode !== 'photos' ? [] : store.list('photos')
+    .filter((p) => {
+      const a = store.get('albums', p.albumId);
+      return a && inTrade(a) && activeP.every((tag) => (p.tags || []).includes(tag))
+        && matches(q, p.caption, p.name, ...(p.tags || []), a.title, ...(a.tags || []));
+    })
+    .sort(newestFirst);
   const newAlbum = () => editAlbum(null, { tradeIds: trade !== 'all' ? [trade] : [], tags: active });
   const subtitle = `${t('photos.albums', { n: all.length })} · ${countText(store.list('photos').length)}`;
 
@@ -94,16 +111,26 @@ export function PhotosView() {
     <${ViewHeader} title=${t('nav.photos')} icon="image" subtitle=${subtitle}
       actions=${html`<${Btn} kind="primary" icon="plus" label=${t('photos.newAlbum')} onClick=${newAlbum} />`} />
     ${all.length > 0 && html`<div class="toolbar">
+      <${Segmented} small value=${mode} onChange=${(v) => { setOpen(-1); setPrefs({ photosMode: v }); }}
+        options=${MODES.map((m) => ({ value: m, label: t('photos.mode.' + m), icon: m === 'albums' ? 'docs' : 'grid' }))} />
       <div class="search-input"><${Icon} name="search" size=${14} /><input value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${t('common.search')} /></div>
       ${trades.length > 0 && html`<${Segmented} small value=${trade} onChange=${setTrade} options=${[{ value: 'all', label: t('common.all') }, ...trades.map((tr) => ({ value: tr.id, label: tr.name }))]} />`}
     </div>`}
-    <${TagBar} col="albums" active=${active} onChange=${setTagFilter} />
+    ${mode === 'photos'
+      ? html`<${TagBar} col="photos" active=${activeP} onChange=${setPhotoFilter} />`
+      : html`<${TagBar} col="albums" active=${active} onChange=${setTagFilter} />`}
     ${all.length === 0
       ? html`<${Empty} icon="image" text=${t('photos.empty')} action=${html`<${Btn} kind="primary" icon="plus" label=${t('photos.newAlbum')} onClick=${newAlbum} />`} />`
-      : shown.length
-        ? html`<div class="album-grid">${shown.map((a) => html`<${AlbumCard} key=${a.id} a=${a} />`)}</div>`
-        : html`<p class="muted pad">${t('photos.noMatch')}</p>`}
+      : mode === 'photos'
+        ? shownPhotos.length
+          ? html`<${PhotoGrid} photos=${shownPhotos} onOpen=${setOpen} />`
+          : html`<p class="muted pad">${t('photos.noPhotosMatch')}</p>`
+        : shown.length
+          ? html`<div class="album-grid">${shown.map((a) => html`<${AlbumCard} key=${a.id} a=${a} />`)}</div>`
+          : html`<p class="muted pad">${t('photos.noMatch')}</p>`}
     ${all.length > 0 && html`<${SyncHint} />`}
+    ${mode === 'photos' && open >= 0 && shownPhotos.length > 0 && html`<${Lightbox} photos=${shownPhotos} index=${Math.min(open, shownPhotos.length - 1)}
+      showAlbum onIndex=${setOpen} onClose=${() => setOpen(-1)} />`}
   </div>`;
 }
 
@@ -115,9 +142,13 @@ export function AlbumView({ id }) {
   const [progress, setProgress] = useState(null); // { done, total } while preparing photos
   const [open, setOpen] = useState(-1);           // index shown in the viewer
   const [selected, setSelected] = useState(null); // null = not selecting
+  const [tagFilter, setTagFilter] = useState([]);
   const a = store.get('albums', id);
   if (!a) return html`<div class="view"><${Empty} icon="image" text=${t('common.notFound')} /></div>`;
-  const photos = store.photosOf(id);
+  const all = store.photosOf(id);
+  const used = new Set(all.flatMap((p) => p.tags || []));
+  const activeP = tagFilter.filter((tag) => used.has(tag));
+  const photos = all.filter((p) => activeP.every((tag) => (p.tags || []).includes(tag)));
 
   const add = async (files) => {
     if (!files.length || progress) return;
@@ -141,12 +172,12 @@ export function AlbumView({ id }) {
   };
   const index = Math.min(open, photos.length - 1);
   const companies = (a.companyIds || []).map((x) => store.get('companies', x)).filter(Boolean);
-  const subtitle = [a.date && fmtDate(a.date), countText(photos.length)].filter(Boolean).join(' · ');
+  const subtitle = [a.date && fmtDate(a.date), countText(all.length)].filter(Boolean).join(' · ');
 
   return html`<div class=${cx('view', drag && 'dragging')} onDragOver=${(e) => { e.preventDefault(); setDrag(true); }}
       onDragLeave=${(e) => e.currentTarget === e.target && setDrag(false)} onDrop=${onDrop}>
     <${ViewHeader} title=${a.title} icon="image" subtitle=${subtitle} actions=${html`
-      ${photos.length > 0 && !sel && html`<${Btn} icon="check" title=${t('tags.select')} label=${isMobile() ? '' : t('tags.select')} onClick=${() => setSelected([])} />`}
+      ${all.length > 0 && !sel && html`<${Btn} icon="check" title=${t('tags.select')} label=${isMobile() ? '' : t('tags.select')} onClick=${() => setSelected([])} />`}
       <${Btn} icon="edit" title=${t('photos.editAlbum')} onClick=${() => editAlbum(a.id)} />
       <${Btn} kind="primary" icon="plus" label=${isMobile() ? '' : t('photos.add')} title=${t('photos.add')} onClick=${pick} disabled=${!!progress} />`} />
 
@@ -164,32 +195,41 @@ export function AlbumView({ id }) {
       <span class="small">${t('photos.preparing', { i: progress.done, n: progress.total })}</span>
     </div>`}
 
+    <${TagBar} col="photos" items=${all} active=${activeP} onChange=${setTagFilter} />
+
     ${sel && html`<div class="selection-bar">
       <span class="strong">${t('tags.selected', { n: sel.length })}</span>
       <button type="button" class="link-btn" onClick=${() => setSelected(sel.length === photos.length ? [] : photos.map((p) => p.id))}>
         ${sel.length === photos.length ? t('tags.selectNone') : t('tags.selectAll')}</button>
       <span class="grow"></span>
-      <${Btn} small kind="danger" icon="trash" label=${t('common.delete')} disabled=${!sel.length} onClick=${deleteSelected} />
+      <${Btn} small kind="primary" icon="tag" label=${t('tags.editSelected')} disabled=${!sel.length} onClick=${() => editTagsOf('photos', sel)} />
+      <${Btn} small kind="danger" icon="trash" label=${isMobile() ? '' : t('common.delete')} title=${t('common.delete')} disabled=${!sel.length} onClick=${deleteSelected} />
       <${Btn} small label=${t('tags.done')} onClick=${() => setSelected(null)} />
     </div>`}
 
-    ${photos.length === 0 && !progress
+    ${all.length === 0 && !progress
       ? html`<${Empty} icon="image" text=${t('photos.noPhotos')} action=${html`<${Btn} kind="primary" icon="plus" label=${t('photos.add')} onClick=${pick} />`} />`
-      : html`<div class="photo-grid">${photos.map((p, i) => {
-        const isSel = sel && sel.includes(p.id);
-        return html`<button type="button" key=${p.id} class=${cx('photo-cell', isSel && 'selected')} title=${p.caption || takenText(p) || p.name}
-            onClick=${() => (sel ? toggle(p.id) : setOpen(i))} aria-pressed=${sel ? !!isSel : undefined}>
-          <${Thumb} photo=${p} />
-          ${sel && html`<span class="photo-check">${isSel && html`<${Icon} name="check" size=${14} />`}</span>`}
-          ${!p.driveId && isConnected() && photosShared() && html`<span class="photo-badge" title=${t('photos.notUploaded')}><${Icon} name="upload" size=${12} /></span>`}
-          ${p.caption && html`<span class="photo-caption">${p.caption}</span>`}
-        </button>`;
-      })}</div>`}
+      : html`<${PhotoGrid} photos=${photos} selected=${sel} onToggle=${toggle} onOpen=${setOpen} />`}
 
     <${SyncHint} album=${a} />
     ${drag && html`<div class="drop-hint"><${Icon} name="image" size=${28} />${t('photos.drop')}</div>`}
-    ${index >= 0 && html`<${Lightbox} photos=${photos} index=${index} album=${a} onIndex=${setOpen} onClose=${() => setOpen(-1)} />`}
+    ${index >= 0 && html`<${Lightbox} photos=${photos} index=${index} onIndex=${setOpen} onClose=${() => setOpen(-1)} />`}
   </div>`;
+}
+
+/** Grid of photo previews. With `selected` (ids), a tap (de)selects instead of opening. */
+function PhotoGrid({ photos, selected, onToggle, onOpen }) {
+  return html`<div class="photo-grid">${photos.map((p, i) => {
+    const isSel = selected && selected.includes(p.id);
+    const label = p.caption || (p.tags || []).map((tag) => '#' + tag).join(' ');
+    return html`<button type="button" key=${p.id} class=${cx('photo-cell', isSel && 'selected')} title=${p.caption || takenText(p) || p.name}
+        onClick=${() => (selected ? onToggle(p.id) : onOpen(i))} aria-pressed=${selected ? !!isSel : undefined}>
+      <${Thumb} photo=${p} />
+      ${selected && html`<span class="photo-check">${isSel && html`<${Icon} name="check" size=${14} />`}</span>`}
+      ${!p.driveId && isConnected() && photosShared() && html`<span class="photo-badge" title=${t('photos.notUploaded')}><${Icon} name="upload" size=${12} /></span>`}
+      ${label && html`<span class="photo-caption">${label}</span>`}
+    </button>`;
+  })}</div>`;
 }
 
 /* ---------------- viewer: swipe, zoom (double-click/-tap, pinch, wheel), keys ---------------- */
@@ -197,7 +237,7 @@ export function AlbumView({ id }) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const MAX_ZOOM = 8;
 
-function Lightbox({ photos, index, album, onIndex, onClose }) {
+function Lightbox({ photos, index, onIndex, onClose, showAlbum }) {
   const p = photos[index];
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -206,7 +246,7 @@ function Lightbox({ photos, index, album, onIndex, onClose }) {
   const stage = useRef(null);
   const zr = useRef(z);
   zr.current = z;
-  const g = useRef({ pts: new Map(), start: null, pinch: null, lastTap: 0 }).current;
+  const g = useRef({ pts: new Map(), start: null, pinch: null, lastTap: 0, wheelX: 0, wheelLock: 0 }).current;
 
   useEffect(() => {
     let live = true;
@@ -218,9 +258,14 @@ function Lightbox({ photos, index, album, onIndex, onClose }) {
 
   const step = (d) => { const i = index + d; if (i >= 0 && i < photos.length) onIndex(i); };
   const rect = () => stage.current.getBoundingClientRect();
+  /** Keeps the zoomed photo covering the window: it can't be pushed out of view. */
   const limit = (v) => {
     if (v.s <= 1.001) return { s: 1, x: 0, y: 0 };
-    const r = rect(), mx = ((v.s - 1) * r.width) / 2, my = ((v.s - 1) * r.height) / 2;
+    const r = rect();
+    // Size of the photo as shown (fitted into the window), from its pixel size.
+    const fit = p.w && p.h ? Math.min(r.width / p.w, r.height / p.h) : 1;
+    const w = p.w && p.h ? p.w * fit : r.width, h = p.w && p.h ? p.h * fit : r.height;
+    const mx = Math.max(0, (w * v.s - r.width) / 2), my = Math.max(0, (h * v.s - r.height) / 2);
     return { s: v.s, x: clamp(v.x, -mx, mx), y: clamp(v.y, -my, my) };
   };
   /** Zoom from `z0` by `f`, keeping the point under `from` (screen) under `to`. */
@@ -291,14 +336,21 @@ function Lightbox({ photos, index, album, onIndex, onClose }) {
     } else if (s0.z.s === 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
     else if (s0.z.s === 1 && dy > 110 && dy > Math.abs(dx)) onClose();
   };
+  // Trackpad pinch (arrives as wheel + ctrlKey) or ⌘ + scroll zooms; two-finger scrolling moves
+  // a zoomed photo around, and a sideways swipe goes to the next/previous photo.
   const onWheel = (e) => {
     e.preventDefault();
-    // Trackpad pinch arrives as a wheel event with ctrlKey.
-    setZ(zoomFrom(zr.current, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), { x: e.clientX, y: e.clientY }));
+    const zc = zr.current;
+    if (e.ctrlKey || e.metaKey) { setZ(zoomFrom(zc, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), { x: e.clientX, y: e.clientY })); return; }
+    if (zc.s > 1) { setZ(limit({ ...zc, x: zc.x - e.deltaX, y: zc.y - e.deltaY })); return; }
+    if (Date.now() < g.wheelLock || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    g.wheelX = (g.wheelX || 0) + e.deltaX;
+    if (Math.abs(g.wheelX) > 120) { step(g.wheelX > 0 ? 1 : -1); g.wheelX = 0; g.wheelLock = Date.now() + 600; }
   };
 
   if (!p) return null;
-  const isCover = store.albumCover(album)?.id === p.id;
+  const album = store.get('albums', p.albumId);
+  const isCover = !!album && store.albumCover(album)?.id === p.id;
   const save = async () => {
     const url = await fullUrl(p).catch(() => null);
     if (!url) { toast(t('photos.unavailable')); return; }
@@ -322,7 +374,8 @@ function Lightbox({ photos, index, album, onIndex, onClose }) {
       <span class="lb-count">${index + 1} / ${photos.length}</span>
       <span class="grow"></span>
       <button type="button" class="lb-btn" onClick=${() => (z.s > 1 ? setZ({ s: 1, x: 0, y: 0 }) : zoomBy(2.5))} title=${t('photos.zoomHint')} aria-label=${t('photos.zoomHint')}><${Icon} name="search" size=${18} /></button>
-      <button type="button" class=${cx('lb-btn', isCover && 'on')} disabled=${isCover} onClick=${() => { store.update('albums', album.id, { coverId: p.id }); toast(t('photos.coverSet')); }}
+      <button type="button" class="lb-btn" onClick=${() => editPhotoTags(p.id)} title=${t('photos.tagsTitle')} aria-label=${t('photos.tagsTitle')}><${Icon} name="tag" size=${18} /></button>
+      <button type="button" class=${cx('lb-btn', isCover && 'on')} disabled=${isCover || !album} onClick=${() => { album && store.update('albums', album.id, { coverId: p.id }); toast(t('photos.coverSet')); }}
         title=${t('photos.setCover')} aria-label=${t('photos.setCover')}><${Icon} name="pin" size=${18} /></button>
       <button type="button" class="lb-btn" onClick=${save} title=${t('docs.download')} aria-label=${t('docs.download')}><${Icon} name="download" size=${18} /></button>
       <button type="button" class="lb-btn" onClick=${del} title=${t('common.delete')} aria-label=${t('common.delete')}><${Icon} name="trash" size=${18} /></button>
@@ -340,7 +393,10 @@ function Lightbox({ photos, index, album, onIndex, onClose }) {
       <input class="lb-caption" key=${p.id} defaultValue=${p.caption || ''} placeholder=${t('photos.caption')} aria-label=${t('photos.captionLabel')}
         onChange=${(e) => store.update('photos', p.id, { caption: e.target.value.trim() })}
         onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} />
-      <span class="lb-info">${[takenText(p), p.w && p.h ? `${p.w} × ${p.h}` : '', p.size ? fileSize(p.size) : ''].filter(Boolean).join(' · ')}</span>
+      ${(p.tags || []).length > 0 && html`<span class="lb-tags">${p.tags.map((tag) => html`<button type="button" class="lb-tag" key=${tag} onClick=${() => editPhotoTags(p.id)}>#${tag}</button>`)}</span>`}
+      <span class="lb-info">
+        ${showAlbum && album && html`<a href=${'#/album/' + album.id}>${album.title}</a> · `}${[takenText(p), p.w && p.h ? `${p.w} × ${p.h}` : '', p.size ? fileSize(p.size) : ''].filter(Boolean).join(' · ')}
+      </span>
     </div>
   </div>`;
 }
