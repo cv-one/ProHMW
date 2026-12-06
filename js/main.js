@@ -129,9 +129,19 @@ function registerServiceWorker() {
       const w = reg.installing;
       w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
     });
-    // Check for a new version on start, when the app comes back to the foreground, and hourly.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
-    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    // Check for a new version on start, when the app comes back to the foreground, when its
+    // window gets focus (a desktop app window usually stays "visible" while you use other
+    // apps), when the connection returns, and every 10 minutes – at most once a minute.
+    let lastCheck = Date.now();
+    const check = () => {
+      if (document.hidden || Date.now() - lastCheck < 60 * 1000) return;
+      lastCheck = Date.now();
+      reg.update().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', check);
+    addEventListener('focus', check);
+    addEventListener('online', check);
+    setInterval(check, 10 * 60 * 1000);
   }).catch((err) => console.warn('SW registration failed', err));
 
   let reloading = false;
