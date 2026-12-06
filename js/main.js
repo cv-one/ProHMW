@@ -7,6 +7,7 @@ import { uiChanged, ui, setPalette, closeModal } from './ui.js';
 import { registerServiceWorker } from './updates.js';
 import { t } from './i18n.js';
 import * as sync from './sync.js';
+import { warmPreviews } from './photos.js';
 import { toast } from './ui.js';
 import { confirmDialog } from './components/common.js';
 import { DEFAULT_TRADES } from './model.js';
@@ -138,6 +139,7 @@ async function start() {
   if (!location.hash) history.replaceState(null, '', '#/home');
   render(html`<${App} />`, document.getElementById('app'));
   sync.init().catch((e) => console.warn('sync init', e));
+  setTimeout(() => warmPreviews().catch(() => {}), 300);
   handleInvite();
   addEventListener('hashchange', handleInvite);
 
@@ -150,5 +152,5 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
-  document.getElementById('app').innerHTML = '<div class="boot">Project HMW could not start: ' + String(e.message || e).replace(/</g, '&lt;') + '</div>';
+  document.getElementById('app').innerHTML = '<div class="boot">ProHMW could not start: ' + String(e.message || e).replace(/</g, '&lt;') + '</div>';
 });

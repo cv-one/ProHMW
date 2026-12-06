@@ -107,7 +107,7 @@ export function Explorer({ route }) {
   const notes = store.list('notes').sort((a, b) => (b.pinned - a.pinned) || (b.updatedAt > a.updatedAt ? 1 : -1)).slice(0, 12);
 
   return html`<div class="explorer">
-    <${SidebarSection} id="project" title=${s.projectName || 'Project HMW'}
+    <${SidebarSection} id="project" title=${store.projectTitle()}
       actions=${html`<button class="icon-btn" title=${t('trade.new')} onClick=${() => editTrade(null)}><${Icon} name="plus" size=${14} /></button>
                      <button class="icon-btn" title=${t('explorer.collapse')} onClick=${() => setPrefs({ expanded: Object.fromEntries(store.list('trades').map((x) => [x.id, false])) })}><${Icon} name="chevR" size=${14} /></button>`}>
       <a class=${cx('tree-row', route.view === 'home' && 'active')} style="--depth:0" href="#/home"><span class="tree-twisty"></span><${Icon} name="home" size=${16} /><span class="tree-label">${t('nav.home')}</span></a>

@@ -20,7 +20,7 @@ export const thumbKey = (photoId) => 't:' + photoId;
 
 export const emptyState = () => ({
   schema: SCHEMA,
-  settings: { updatedAt: '', myName: '', myEmail: '', partnerName: '', partnerEmail: '', projectName: 'Project HMW', address: '', currency: 'EUR' },
+  settings: { updatedAt: '', myName: '', myEmail: '', partnerName: '', partnerEmail: '', projectName: '', address: '', currency: 'EUR' },
   ...Object.fromEntries(COLLECTIONS.map((c) => [c, {}])),
 });
 
@@ -599,4 +599,12 @@ export const docsFor = ({ tradeId, companyId, entryId }) =>
 /** Amount committed per trade: orders, otherwise nothing. */
 export function committedOfTrade(tradeId) {
   return offersOfTrade(tradeId).filter((e) => e.type === 'order').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+}
+
+/** The app's name. */
+export const APP_NAME = 'ProHMW';
+/** The project's name as shown (the former default "Project HMW" now reads as the app's name). */
+export function projectTitle() {
+  const n = (state.settings.projectName || '').trim();
+  return n && n !== 'Project HMW' ? n : APP_NAME;
 }

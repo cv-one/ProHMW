@@ -1,4 +1,4 @@
-# Project HMW: notes for AI-assisted changes
+# ProHMW: notes for AI-assisted changes
 
 Renovation planning PWA. Plain ES modules, **no build step**. Same code serves Mac and Android.
 

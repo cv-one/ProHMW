@@ -5,7 +5,7 @@
 // or previews only: Settings), several per request; the synced data is the index of
 // what exists, so Drive is never scanned. Photos are shared as JPG.
 import * as store from './store.js';
-import { fileGet, fileSet, fileDel, fileKeys } from './db.js';
+import { fileGetMany, fileSet, fileDel, fileKeys } from './db.js';
 import { emitter } from './emitter.js';
 import { uid } from './utils.js';
 import { photoCacheMode } from './prefs.js';
@@ -152,12 +152,12 @@ async function loadQueued() {
   queue = new Map();
   try {
     const remote = [];
-    for (const p of batch) {
-      const blob = await fileGet(store.thumbKey(p.id)).catch(() => null);
-      if (blob) urls.set(p.id, URL.createObjectURL(blob));
+    const blobs = await fileGetMany(batch.map((p) => store.thumbKey(p.id))).catch(() => []);
+    batch.forEach((p, i) => {
+      if (blobs[i]) urls.set(p.id, URL.createObjectURL(blobs[i]));
       else if (p.thumbId && photosShared()) remote.push(p);
       else missing.set(p.id, known(p));
-    }
+    });
     if (batch.length > remote.length) photosChanged.emit();
     for (let i = 0; i < remote.length; i += 30) {
       const part = remote.slice(i, i + 30);
@@ -175,6 +175,19 @@ async function loadQueued() {
     loading = false;
     if (queue.size) loadQueued();
   }
+}
+
+/**
+ * Gets every preview stored on this device ready in memory (one read, shortly after start),
+ * so photo grids show at once instead of filling in one by one.
+ */
+export async function warmPreviews() {
+  const todo = store.list('photos').filter((p) => !urls.has(p.id));
+  if (!todo.length) return;
+  const blobs = await fileGetMany(todo.map((p) => store.thumbKey(p.id))).catch(() => []);
+  let n = 0;
+  todo.forEach((p, i) => { if (blobs[i] && !urls.has(p.id)) { urls.set(p.id, URL.createObjectURL(blobs[i])); n++; } });
+  if (n) photosChanged.emit();
 }
 
 /* ---------------- full size, for the viewer ---------------- */

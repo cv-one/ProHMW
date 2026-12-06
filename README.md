@@ -1,4 +1,4 @@
-# Project HMW
+# ProHMW
 
 Planning app for the apartment renovation: trades (planning & advice, bathroom, kitchen, walls, electrical, floors …),
 the companies for each trade, everything that happened with them (inquiries, calls, site visits,

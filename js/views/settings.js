@@ -281,7 +281,7 @@ export function SettingsView() {
 
     <${Section} title=${t('settings.project')}>
       <div class="form-grid">
-        <${SettingsInput} k="projectName" label=${t('settings.projectName')} placeholder="Project HMW" />
+        <${SettingsInput} k="projectName" label=${t('settings.projectName')} placeholder="ProHMW" />
         <${SettingsInput} k="address" label=${t('settings.address')} />
         <${Field} label=${t('settings.currency')}>
           <select value=${store.getState().settings.currency || 'EUR'} onChange=${(e) => store.updateSettings({ currency: e.target.value })}>
@@ -314,7 +314,7 @@ export function SettingsView() {
     <//>
 
     <${Section} title=${t('settings.about')}>
-      <p>Project HMW <strong>v${self.HMW_VERSION}</strong>
+      <p>ProHMW <strong>v${self.HMW_VERSION}</strong>
         ${ui.update ? html` · <button class="link-btn" onClick=${applyUpdate}>${t('update.short')}</button>` : ''}</p>
       <div class="form-grid">
         <${Field} label=${t('update.mode')} class="span2" group hint=${t('update.modeHint.' + updateMode())}>

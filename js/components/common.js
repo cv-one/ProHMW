@@ -107,7 +107,7 @@ export function confirmDialog(text, { danger = true, ok } = {}) {
 /** Share a note/todo/etc: to partner by e-mail, system share sheet (Android), any e-mail, or copy. */
 export function shareText({ title, text }) {
   const s = store.getState().settings;
-  const subject = 'Project HMW: ' + title;
+  const subject = 'ProHMW: ' + title;
   const canShare = !!navigator.share;
   return openModal((close) => html`<${Dialog} title=${t('share.title')} onClose=${() => close()}>
     <pre class="share-preview">${title}${text ? '\n\n' + text : ''}</pre>

@@ -68,7 +68,7 @@ export function HomeView() {
   const today = new Date();
 
   return html`<div class="view view-home">
-    <${ViewHeader} title=${s.projectName || 'Project HMW'} icon="home"
+    <${ViewHeader} title=${store.projectTitle()} icon="home"
       subtitle=${[s.address, fmtDate(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · ')}
       actions=${html`<${Btn} icon="plus" label=${t('company.new')} onClick=${() => editCompany(null)} />
                      <${Btn} kind="primary" icon="plus" label=${t('todo.new')} onClick=${() => editTodo(null)} />`} />

@@ -311,6 +311,17 @@ function PhotoGrid({ photos, selected, onToggle, onOpen }) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const MAX_ZOOM = 8;
 
+/** Decoded neighbours of the photo on screen, kept so swiping to them shows them at once. */
+const ahead = [];
+async function decodeAhead(url) {
+  if (!url || ahead.some((img) => img.src === url)) return;
+  const img = new Image();
+  img.src = url;
+  ahead.push(img);
+  if (ahead.length > 4) ahead.shift();
+  await img.decode().catch(() => {});
+}
+
 function Lightbox({ photos, index, onIndex, onClose, showAlbum }) {
   const p = photos[index];
   const [src, setSrc] = useState(null);
@@ -334,7 +345,7 @@ function Lightbox({ photos, index, onIndex, onClose, showAlbum }) {
       await img.decode().catch(() => {});
       if (live) setSrc(u);
       // Get the neighbours ready too (downloaded only if this device keeps full photos).
-      for (const n of [photos[index + 1], photos[index - 1]]) if (n) fullUrl(n, { download: mirrorsFullPhotos() }).catch(() => {});
+      for (const n of [photos[index + 1], photos[index - 1]]) if (n) fullUrl(n, { download: mirrorsFullPhotos() }).then(decodeAhead).catch(() => {});
     })().catch(() => live && setFailed(true));
     return () => { live = false; };
   }, [p?.id]);

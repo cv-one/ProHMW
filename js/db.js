@@ -46,5 +46,18 @@ export const fileGet = (id) => run('files', 'readonly', (s) => s.get(id));
 export const fileSet = (id, blob) => run('files', 'readwrite', (s) => s.put(blob, id));
 export const fileDel = (id) => run('files', 'readwrite', (s) => s.delete(id));
 export const fileClear = () => run('files', 'readwrite', (s) => s.clear());
+/** Several files in one transaction (much faster than one by one); undefined where missing. */
+export async function fileGetMany(keys) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('files', 'readonly');
+    const s = tx.objectStore('files');
+    const out = new Array(keys.length);
+    keys.forEach((k, i) => { const r = s.get(k); r.onsuccess = () => { out[i] = r.result; }; });
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
 /** Keys of every stored file (document ids, photo ids and 't:<id>' previews). */
 export const fileKeys = () => run('files', 'readonly', (s) => s.getAllKeys());
