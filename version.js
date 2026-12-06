@@ -4,6 +4,18 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.8.0',
+    date: '2026-12-06',
+    en: [
+      'Calmer light theme: warm whites from our room colour concept instead of bright white, softer lines',
+      'New highlight colour bronze; Settings → Appearance lets each device pick bronze, sage, blue-grey or old rose',
+    ],
+    de: [
+      'Ruhigeres helles Design: warme Weißtöne aus unserem Farbkonzept statt grellem Weiß, weichere Linien',
+      'Neue Akzentfarbe Bronze; unter Einstellungen → Darstellung kann jedes Gerät Bronze, Salbei, Blaugrau oder Altrosa wählen',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-06',
     en: [

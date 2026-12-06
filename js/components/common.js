@@ -60,7 +60,7 @@ export function Segmented({ value, options, onChange, small }) {
   return html`<div class=${cx('segmented', small && 'segmented-sm')} role="tablist">
     ${options.map((o) => html`<button type="button" role="tab" aria-selected=${value === o.value}
       class=${cx(value === o.value && 'active')} onClick=${() => onChange(o.value)} title=${o.label}>
-      ${o.icon && html`<${Icon} name=${o.icon} size=${14} />`}${o.label && html`<span>${o.label}</span>`}
+      ${o.swatch && html`<span class="seg-swatch" style=${{ background: o.swatch }}></span>`}${o.icon && html`<${Icon} name=${o.icon} size=${14} />`}${o.label && html`<span>${o.label}</span>`}
       ${o.count ? html`<span class="count">${o.count}</span>` : null}
     </button>`)}
   </div>`;

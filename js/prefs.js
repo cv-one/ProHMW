@@ -6,6 +6,7 @@ const KEY = 'hmw.prefs';
 const defaults = {
   lang: null,          // 'en' | 'de' (null = from browser)
   theme: 'system',     // 'system' | 'dark' | 'light'
+  accent: 'bronze',    // highlight colour, see ACCENTS
   sidebar: true,
   tabs: [],            // open editor tabs (route paths)
   expanded: {},        // explorer tree: tradeId -> bool
@@ -23,6 +24,10 @@ const defaults = {
 let prefs = { ...defaults };
 try { prefs = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 if (!prefs.lang) prefs.lang = (globalThis.navigator?.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+
+/** Highlight colours from the room colour concept (CSS: [data-accent]). Swatch = how it looks in the dark theme. */
+export const ACCENTS = ['bronze', 'sage', 'slate', 'rose'];
+export const ACCENT_SWATCH = { bronze: '#8a5a2b', sage: '#5d6b4c', slate: '#4d6770', rose: '#8a5d50' };
 
 export const prefsChanged = emitter();
 export const getPrefs = () => prefs;
@@ -43,9 +48,10 @@ export function applyTheme() {
   if (!globalThis.document) return;
   const t = resolvedTheme();
   document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.accent = ACCENTS.includes(prefs.accent) ? prefs.accent : 'bronze';
   document.documentElement.lang = prefs.lang;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = t === 'light' ? '#f8f8f8' : '#181818';
+  if (meta) meta.content = t === 'light' ? '#f0ebe2' : '#181818';
 }
 
 globalThis.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', () => {

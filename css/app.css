@@ -13,11 +13,11 @@
   --fg: #cccccc;
   --fg-strong: #e7e7e7;
   --fg-muted: #9d9d9d;
-  --accent: #4f7d3a;     /* moss green: white text on it has 4.8:1 contrast */
+  --accent: #8a5a2b;     /* bronze (default accent, see [data-accent] below) */
   --accent-fg: #ffffff;
-  --accent-soft: rgba(111, 160, 82, 0.2);
-  --focus: #6f9f55;
-  --link: #9cc47a;
+  --accent-soft: rgba(214, 168, 111, 0.18);
+  --focus: #b5824f;
+  --link: #d6a86f;
   --good: #0aac23;       /* status: good / warning / serious / critical */
   --good-text: #53c556;
   --warning: #fbb315;
@@ -32,27 +32,41 @@
 }
 
 [data-theme='light'] {
-  --bg: #ffffff;
-  --bg-side: #f8f8f8;
-  --bg-2: #f8f8f8;
-  --bg-3: #ececec;
-  --hover: #f0f0f0;
-  --selected: #e4e6f1;
-  --border: #e5e5e5;
-  --border-strong: #cecece;
-  --fg: #3b3b3b;
-  --fg-strong: #1f1f1f;
-  --fg-muted: #6e6e6e;
-  --accent: #40682f;
-  --accent-soft: rgba(64, 104, 47, 0.12);
-  --focus: #40682f;
-  --link: #3d6b2c;
-  --good-text: #006c10;
-  --critical-text: #c72e2f;
-  --shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
-  --overlay: rgba(0, 0, 0, 0.25);
+  /* warm whites from the room colour concept instead of pure white */
+  --bg: #f8f6f1;
+  --bg-side: #f0ebe2;
+  --bg-2: #f3efe7;
+  --bg-3: #e8e2d7;
+  --hover: #ebe5da;
+  --selected: #e3dbcc;
+  --border: #e3ddd1;
+  --border-strong: #cdc4b4;
+  --fg: #3a352f;
+  --fg-strong: #2a2622;
+  --fg-muted: #675f55;   /* about 4.5:1 or more on every light surface */
+  --accent: #7a4f24;
+  --accent-soft: rgba(122, 79, 36, 0.12);
+  --focus: #7a4f24;
+  --link: #7a4f24;
+  --good-text: #2f6b1f;
+  --critical-text: #b3322b;
+  --shadow: 0 8px 28px rgba(60, 45, 30, 0.14);
+  --overlay: rgba(40, 32, 24, 0.25);
+  --input-bg: #fdfcf9;
   color-scheme: light;
 }
+
+/* Accent colours (per device, Settings → Appearance), taken from the room colour concept.
+   Dark: white text on --accent ≥ 5.5:1, --link on the editor ≥ 7.5:1.
+   Light: --accent/--link ≥ 5.2:1 on every light surface. */
+[data-accent='bronze'] { --accent: #8a5a2b; --accent-soft: rgba(214, 168, 111, 0.18); --focus: #b5824f; --link: #d6a86f; }
+[data-accent='sage']   { --accent: #5d6b4c; --accent-soft: rgba(185, 196, 163, 0.18); --focus: #8a9a74; --link: #b9c4a3; }
+[data-accent='slate']  { --accent: #4d6770; --accent-soft: rgba(169, 193, 199, 0.18); --focus: #7895a0; --link: #a9c1c7; }
+[data-accent='rose']   { --accent: #8a5d50; --accent-soft: rgba(220, 179, 163, 0.18); --focus: #b98676; --link: #dcb3a3; }
+[data-theme='light'][data-accent='bronze'] { --accent: #7a4f24; --accent-soft: rgba(122, 79, 36, 0.12); --focus: #7a4f24; --link: #7a4f24; }
+[data-theme='light'][data-accent='sage']   { --accent: #566447; --accent-soft: rgba(86, 100, 71, 0.13); --focus: #566447; --link: #4f5d41; }
+[data-theme='light'][data-accent='slate']  { --accent: #46606a; --accent-soft: rgba(70, 96, 106, 0.13); --focus: #46606a; --link: #405a64; }
+[data-theme='light'][data-accent='rose']   { --accent: #7d5346; --accent-soft: rgba(125, 83, 70, 0.12); --focus: #7d5346; --link: #7d5346; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -262,7 +276,7 @@ input, select, textarea {
   font: inherit; color: var(--fg-strong); background: var(--bg-2); border: 1px solid var(--border-strong);
   border-radius: 4px; padding: 5px 8px; min-height: 28px; width: 100%;
 }
-[data-theme='light'] input, [data-theme='light'] select, [data-theme='light'] textarea { background: #fff; }
+[data-theme='light'] input, [data-theme='light'] select, [data-theme='light'] textarea { background: var(--input-bg); }
 textarea { resize: vertical; line-height: 1.5; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--focus); }
 input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
@@ -286,6 +300,8 @@ input[type='date'], input[type='time'] { min-width: 0; }
 .segmented button.active { background: var(--accent); color: #fff; }
 .segmented .count { font-size: 11px; opacity: .8; }
 .segmented-sm button { padding: 2px 8px; font-size: 12px; }
+.seg-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.segmented button.active .seg-swatch { box-shadow: 0 0 0 1.5px #fff; }
 
 .search-input { display: flex; align-items: center; gap: 6px; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 8px; flex: 1; min-width: 180px; max-width: 360px; color: var(--fg-muted); }
 .search-input:focus-within { border-color: var(--focus); }

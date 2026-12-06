@@ -4,7 +4,7 @@ import { Icon } from '../icons.js';
 import { t, lang, setLang, fmtDate, fmtClock, relDays, personName } from '../i18n.js';
 import * as sync from '../sync.js';
 import * as store from '../store.js';
-import { getPrefs, setPrefs } from '../prefs.js';
+import { getPrefs, setPrefs, ACCENTS, ACCENT_SWATCH } from '../prefs.js';
 import { toast, ui } from '../ui.js';
 import { download, pickFiles, todayStr, fileSize, copyText, mailtoHref } from '../utils.js';
 import { ViewHeader, Section, Btn, Field, Segmented, confirmDialog } from '../components/common.js';
@@ -227,6 +227,10 @@ export function SettingsView() {
         <${Field} label=${t('settings.theme')} group>
           <${Segmented} value=${prefs.theme} onChange=${(v) => setPrefs({ theme: v })} options=${[
             { value: 'system', label: t('settings.themeSystem'), icon: 'monitor' }, { value: 'dark', label: t('settings.themeDark'), icon: 'moon' }, { value: 'light', label: t('settings.themeLight'), icon: 'sun' }]} />
+        <//>
+        <${Field} label=${t('settings.accent')} group>
+          <${Segmented} value=${prefs.accent} onChange=${(v) => setPrefs({ accent: v })}
+            options=${ACCENTS.map((a) => ({ value: a, label: t('accent.' + a), swatch: ACCENT_SWATCH[a] }))} />
         <//>
       </div>
       <p class="hint">${t('settings.deviceHint')}</p>
