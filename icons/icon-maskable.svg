@@ -1,93 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#86a9cb"/>
-      <stop offset=".55" stop-color="#c6d6e1"/>
-      <stop offset=".8" stop-color="#ebede6"/>
+      <stop offset="0" stop-color="#7fa3c8"/>
+      <stop offset=".75" stop-color="#d3dfe6"/>
     </linearGradient>
     <linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#a9c76f"/>
-      <stop offset="1" stop-color="#6f9a50"/>
+      <stop offset="0" stop-color="#9cc163"/>
+      <stop offset="1" stop-color="#5f8f45"/>
     </linearGradient>
     <radialGradient id="glow">
-      <stop offset="0" stop-color="#ffd58a" stop-opacity=".75"/>
-      <stop offset="1" stop-color="#ffd58a" stop-opacity="0"/>
+      <stop offset="0" stop-color="#ffd27a" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ffd27a" stop-opacity="0"/>
     </radialGradient>
-    <symbol id="w" viewBox="0 0 36 34">
-      <rect width="36" height="34" fill="#fbf4ec"/>
-      <rect x="4" y="4" width="28" height="26" fill="#8ea5b9"/>
-      <rect x="17" y="4" width="2" height="26" fill="#fbf4ec"/>
+    <symbol id="w" viewBox="0 0 60 56">
+      <rect width="60" height="56" rx="3" fill="#fdf8f2"/>
+      <rect x="7" y="7" width="46" height="42" fill="#5f84a6"/>
+      <rect x="28" y="7" width="4" height="42" fill="#fdf8f2"/>
     </symbol>
   </defs>
+  <!-- sky -->
   <rect width="512" height="512" fill="url(#sky)"/>
-  <!-- cloud -->
-  <g fill="#fff" opacity=".85">
-    <ellipse cx="336" cy="104" rx="50" ry="12"/>
-    <circle cx="318" cy="96" r="16"/>
-    <circle cx="344" cy="92" r="13"/>
-  </g>
-<g transform="translate(256 410) scale(.8) translate(-256 -410)">
-  <!-- the house: roof pipes, attic with glass railing, facade, garages -->
-  <rect x="200" y="132" width="6" height="30" fill="#a8a29b"/>
-  <rect x="356" y="140" width="6" height="22" fill="#a8a29b"/>
-  <rect x="132" y="156" width="278" height="26" fill="#f5d9c2"/>
-  <rect x="118" y="168" width="306" height="14" fill="#e6edf0" stroke="#c3ccd1" stroke-width="2"/>
-  <rect x="114" y="180" width="314" height="7" fill="#efe2d6"/>
-  <rect x="120" y="187" width="302" height="193" fill="#f3c8a5"/>
-  <rect x="400" y="187" width="22" height="193" fill="#e9b893"/>
-  <g>
-    <use href="#w" x="140" y="198" width="36" height="34"/><use href="#w" x="208" y="198" width="36" height="34"/><use href="#w" x="278" y="198" width="36" height="34"/><use href="#w" x="348" y="198" width="36" height="34"/>
-    <use href="#w" x="140" y="244" width="36" height="34"/><use href="#w" x="278" y="244" width="36" height="34"/><use href="#w" x="348" y="244" width="36" height="34"/>
-    <use href="#w" x="140" y="290" width="36" height="34"/><use href="#w" x="208" y="290" width="36" height="34"/><use href="#w" x="278" y="290" width="36" height="34"/><use href="#w" x="348" y="290" width="36" height="34"/>
-    <use href="#w" x="140" y="336" width="36" height="34"/><use href="#w" x="208" y="336" width="36" height="34"/><use href="#w" x="278" y="336" width="36" height="34"/><use href="#w" x="348" y="336" width="36" height="34"/>
-  </g>
-  <!-- our flat (3rd floor): a warm, lit window -->
-  <circle cx="226" cy="261" r="46" fill="url(#glow)"/>
-  <rect x="208" y="244" width="36" height="34" fill="#fbf4ec"/>
-  <rect x="212" y="248" width="28" height="26" fill="#ffc96b"/>
-  <rect x="225" y="248" width="2" height="26" fill="#fbf4ec"/>
+<g transform="translate(256 430) scale(.8) translate(-256 -430)">
+  <!-- the house -->
+  <rect x="86" y="118" width="340" height="22" rx="3" fill="#fbf4ec"/>
+  <rect x="98" y="140" width="316" height="262" fill="#f2c19a"/>
+  <rect x="384" y="140" width="30" height="262" fill="#e5aa80"/>
+  <use href="#w" x="124" y="164" width="60" height="56"/><use href="#w" x="226" y="164" width="60" height="56"/><use href="#w" x="328" y="164" width="60" height="56"/>
+  <use href="#w" x="124" y="244" width="60" height="56"/><use href="#w" x="328" y="244" width="60" height="56"/>
+  <use href="#w" x="124" y="324" width="60" height="56"/><use href="#w" x="226" y="324" width="60" height="56"/><use href="#w" x="328" y="324" width="60" height="56"/>
+  <!-- our flat: the lit window in the middle -->
+  <circle cx="256" cy="272" r="70" fill="url(#glow)"/>
+  <rect x="226" y="244" width="60" height="56" rx="3" fill="#fdf8f2"/>
+  <rect x="233" y="251" width="46" height="42" fill="#ffc350"/>
+  <rect x="254" y="251" width="4" height="42" fill="#fdf8f2"/>
   <!-- balconies -->
-  <g fill="#868c92">
-    <rect x="132" y="218" width="52" height="16"/><rect x="132" y="264" width="52" height="16"/>
-    <rect x="132" y="310" width="52" height="16"/><rect x="132" y="356" width="52" height="16"/>
-  </g>
-  <g fill="#5f666d">
-    <rect x="132" y="216" width="52" height="3"/><rect x="132" y="262" width="52" height="3"/>
-    <rect x="132" y="308" width="52" height="3"/><rect x="132" y="354" width="52" height="3"/>
-  </g>
-  <rect x="120" y="380" width="302" height="34" fill="#c8bdb3"/>
-  <g fill="#6d86a3">
-    <rect x="130" y="386" width="30" height="26"/><rect x="172" y="386" width="30" height="26"/><rect x="214" y="386" width="30" height="26"/>
-    <rect x="256" y="386" width="30" height="26"/><rect x="298" y="386" width="30" height="26"/><rect x="340" y="386" width="30" height="26"/><rect x="382" y="386" width="30" height="26"/>
-  </g>
+  <g fill="#7a828a"><rect x="112" y="196" width="84" height="26"/><rect x="112" y="276" width="84" height="26"/><rect x="112" y="356" width="84" height="26"/></g>
+  <g fill="#555d65"><rect x="112" y="193" width="84" height="5"/><rect x="112" y="273" width="84" height="5"/><rect x="112" y="353" width="84" height="5"/></g>
+  <!-- garages -->
+  <rect x="98" y="402" width="316" height="40" fill="#c4b7ab"/>
+  <g fill="#5d7a9b"><rect x="112" y="410" width="54" height="32"/><rect x="180" y="410" width="54" height="32"/><rect x="248" y="410" width="54" height="32"/><rect x="316" y="410" width="54" height="32"/></g>
 </g>
   <!-- lawn -->
-  <path d="M0 404C130 386 280 392 512 414V512H0Z" fill="url(#lawn)"/>
-  <path d="M0 458C150 438 320 450 512 444V512H0Z" fill="#729d52" opacity=".55"/>
-<g transform="translate(256 410) scale(.8) translate(-256 -410)">
-  <!-- birch -->
-  <g>
-    <rect x="447" y="250" width="7" height="186" fill="#f4f1ea"/>
-    <g fill="#3d3a36"><rect x="447" y="290" width="4" height="2"/><rect x="450" y="330" width="4" height="2"/><rect x="447" y="372" width="4" height="2"/><rect x="450" y="404" width="4" height="2"/></g>
-    <g fill="#b5d07a" opacity=".92">
-      <ellipse cx="438" cy="250" rx="16" ry="44"/><ellipse cx="462" cy="262" rx="15" ry="46"/><ellipse cx="450" cy="226" rx="17" ry="40"/>
-    </g>
-    <g fill="#93b75e" opacity=".9"><ellipse cx="428" cy="286" rx="9" ry="26"/><ellipse cx="474" cy="296" rx="9" ry="26"/></g>
-  </g>
+  <path d="M0 426C140 410 330 416 512 432V512H0Z" fill="url(#lawn)"/>
+<g transform="translate(256 430) scale(.8) translate(-256 -430)">
   <!-- spruce -->
-  <rect x="98" y="378" width="12" height="34" fill="#5a4636"/>
-  <path d="M104 86 124 146 114 144 138 200 123 198 148 258 131 256 158 318 140 316 168 384H40L68 316 50 318 77 256 60 258 85 198 70 200 94 144 84 146Z" fill="#43735a"/>
-  <path d="M104 86 124 146 114 144 138 200 123 198 148 258 131 256 158 318 140 316 168 384H104Z" fill="#30593f"/>
+  <rect x="64" y="410" width="16" height="44" fill="#5a4334"/>
+  <path d="M72 120 112 214H96L136 314H116L156 424H-12L28 314H8L48 214H32Z" fill="#3f7356"/>
+  <path d="M72 120 112 214H96L136 314H116L156 424H72Z" fill="#2c573f"/>
   <!-- autumn tree -->
-  <ellipse cx="362" cy="440" rx="36" ry="6" fill="#4f7c3e" opacity=".45"/>
-  <rect x="359" y="300" width="7" height="140" fill="#6b4a35"/>
-  <g>
-    <circle cx="362" cy="226" r="20" fill="#e8893b"/>
-    <circle cx="350" cy="252" r="24" fill="#f0a04b"/><circle cx="378" cy="256" r="22" fill="#d36f2e"/>
-    <circle cx="340" cy="284" r="24" fill="#e8893b"/><circle cx="368" cy="282" r="25" fill="#f2a64f"/><circle cx="390" cy="292" r="20" fill="#d36f2e"/>
-    <circle cx="332" cy="318" r="21" fill="#d36f2e"/><circle cx="356" cy="316" r="26" fill="#e8893b"/><circle cx="386" cy="326" r="22" fill="#f0a04b"/>
-    <circle cx="344" cy="348" r="19" fill="#f0a04b"/><circle cx="372" cy="352" r="20" fill="#d36f2e"/>
-    <g fill="#f8bf6d"><circle cx="355" cy="242" r="7"/><circle cx="345" cy="276" r="7"/><circle cx="372" cy="272" r="8"/><circle cx="352" cy="306" r="8"/><circle cx="384" cy="318" r="7"/><circle cx="342" cy="340" r="6"/></g>
-  </g>
+  <ellipse cx="420" cy="470" rx="50" ry="9" fill="#4a7a3a" opacity=".45"/>
+  <rect x="414" y="350" width="12" height="122" fill="#6a4630"/>
+  <circle cx="420" cy="262" r="38" fill="#e8822f"/>
+  <circle cx="392" cy="318" r="42" fill="#f29c42"/>
+  <circle cx="448" cy="316" r="40" fill="#d2651f"/>
+  <circle cx="420" cy="368" r="44" fill="#e8822f"/>
+  <g fill="#fbbf6a"><circle cx="408" cy="250" r="11"/><circle cx="380" cy="306" r="12"/><circle cx="408" cy="356" r="12"/></g>
 </g>
 </svg>
