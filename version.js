@@ -4,6 +4,18 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.9.3',
+    date: '2026-12-06',
+    en: [
+      'Close all other tabs with one click: button at the right end of the tab bar (Alt-click closes all of them), also in ⌘K',
+      'New app icon in the style of the project illustration: our building with spruce, autumn tree and birch, and the lit window of our flat on the 3rd floor',
+    ],
+    de: [
+      'Alle anderen Reiter mit einem Klick schließen: Knopf am rechten Ende der Reiterleiste (Alt-Klick schließt alle), auch über ⌘K',
+      'Neues App-Symbol im Stil der Projekt-Illustration: unser Haus mit Fichte, Herbstbaum und Birke, und das erleuchtete Fenster unserer Wohnung im 3. Stock',
+    ],
+  },
+  {
     version: '0.9.2',
     date: '2026-12-06',
     en: [

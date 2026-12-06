@@ -161,14 +161,31 @@ export function Tabs({ route }) {
     setPrefs({ tabs: rest });
     if (path === route.path) go(rest[Math.min(idx, rest.length - 1)] || '/home');
   };
-  return html`<div class="tabs" role="tablist">
-    ${tabs.map(({ path, info }) => html`<a role="tab" class=${cx('tab', path === route.path && 'active')} href=${'#' + path}
-        onAuxClick=${(e) => e.button === 1 && close(path, e)} title=${info.label}>
-      <span class="tab-icon" style=${info.color ? `color:${info.color}` : ''}><${Icon} name=${info.icon} size=${15} /></span>
-      <span class="tab-label">${info.label}</span>
-      <button class="tab-close" onClick=${(e) => close(path, e)} aria-label=${t('common.close')}><${Icon} name="x" size=${14} /></button>
-    </a>`)}
+  const others = tabs.some((x) => x.path !== route.path);
+  return html`<div class="tabs-bar">
+    <div class="tabs" role="tablist">
+      ${tabs.map(({ path, info }) => html`<a role="tab" class=${cx('tab', path === route.path && 'active')} href=${'#' + path}
+          onAuxClick=${(e) => e.button === 1 && close(path, e)} title=${info.label}>
+        <span class="tab-icon" style=${info.color ? `color:${info.color}` : ''}><${Icon} name=${info.icon} size=${15} /></span>
+        <span class="tab-label">${info.label}</span>
+        <button class="tab-close" onClick=${(e) => close(path, e)} aria-label=${t('common.close')}><${Icon} name="x" size=${14} /></button>
+      </a>`)}
+    </div>
+    ${others && html`<button type="button" class="icon-btn tabs-action" onClick=${(e) => (e.altKey ? closeAllTabs() : closeOtherTabs())}
+      title=${t('tabs.closeOthersHint')} aria-label=${t('tabs.closeOthers')}><${Icon} name="closeTabs" size=${16} /></button>`}
   </div>`;
+}
+
+/** Closes every tab except the one on screen. */
+export function closeOtherTabs() {
+  const path = currentRoute().path;
+  setPrefs({ tabs: getPrefs().tabs.filter((p) => p === path) });
+}
+
+/** Closes every tab; the overview stays open. */
+export function closeAllTabs() {
+  setPrefs({ tabs: [] });
+  if (currentRoute().path === '/home') trackTab(currentRoute()); else go('/home');
 }
 
 /** Remember the current route as an open tab (desktop only). */

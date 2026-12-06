@@ -9,6 +9,7 @@ import { setPalette } from '../ui.js';
 import { matches, cx, download, todayStr } from '../utils.js';
 import { editCompany, editTodo, editContact, editTrade, editLink, editAlbum } from './forms.js';
 import { checkForUpdatesNow } from '../updates.js';
+import { closeOtherTabs, closeAllTabs } from './layout.js';
 
 function buildItems() {
   const cmd = (label, icon, run) => ({ kind: t('palette.command'), label, icon, run });
@@ -24,6 +25,8 @@ function buildItems() {
     cmd(t('general.new'), 'plus', () => editContact(null, { category: 'management' })),
     cmd(t('palette.toggleTheme'), 'moon', () => setPrefs({ theme: resolvedTheme() === 'dark' ? 'light' : 'dark' })),
     cmd(t('palette.switchLang'), 'globe', () => setLang(lang() === 'de' ? 'en' : 'de')),
+    cmd(t('tabs.closeOthers'), 'closeTabs', closeOtherTabs),
+    cmd(t('tabs.closeAll'), 'closeTabs', closeAllTabs),
     cmd(t('update.check'), 'refresh', checkForUpdatesNow),
     cmd(t('settings.export'), 'download', () => download(`project-hmw-${todayStr()}.json`, store.exportData(), 'application/json')),
     nav(t('nav.home'), 'home', '/home', t('palette.view')),
