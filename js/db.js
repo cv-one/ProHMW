@@ -46,3 +46,5 @@ export const fileGet = (id) => run('files', 'readonly', (s) => s.get(id));
 export const fileSet = (id, blob) => run('files', 'readwrite', (s) => s.put(blob, id));
 export const fileDel = (id) => run('files', 'readwrite', (s) => s.delete(id));
 export const fileClear = () => run('files', 'readwrite', (s) => s.clear());
+/** Keys of every stored file (document ids, photo ids and 't:<id>' previews). */
+export const fileKeys = () => run('files', 'readonly', (s) => s.getAllKeys());

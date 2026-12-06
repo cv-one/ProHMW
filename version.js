@@ -4,6 +4,22 @@
 // will show an "update available" banner with these notes.
 self.HMW_RELEASES = [
   {
+    version: '0.9.2',
+    date: '2026-12-06',
+    en: [
+      'Photos are kept on the device: after each sync, new photos and previews download in the background, so the viewer opens them straight away in full resolution. Photos deleted elsewhere are removed from the device too',
+      'Settings → Photos on this device: keep all photos, download full photos only on Wi-Fi (default), or keep only previews; shows the space used and can fetch missing photos now',
+      'Viewer: the next and previous photos are loaded ahead, and a photo only appears once it is ready (no more blurry first image)',
+      'Send photos: select several photos (or use Share in the viewer), they are converted to JPG (3200 or 1600 pixels) and handed to the share menu, e.g. for e-mail or WhatsApp; on desktop browsers without sharing they are downloaded',
+    ],
+    de: [
+      'Fotos werden auf dem Gerät gespeichert: Nach jedem Abgleich werden neue Fotos und Vorschauen im Hintergrund geladen, die Großansicht zeigt sie dann sofort in voller Auflösung. Anderswo gelöschte Fotos werden auch vom Gerät entfernt',
+      'Einstellungen → Fotos auf diesem Gerät: alle Fotos behalten, volle Fotos nur im WLAN laden (Standard) oder nur Vorschauen; zeigt den belegten Platz und kann fehlende Fotos sofort laden',
+      'Großansicht: Das nächste und vorige Foto werden vorgeladen, und ein Foto erscheint erst, wenn es fertig ist (kein verschwommenes erstes Bild mehr)',
+      'Fotos verschicken: mehrere Fotos auswählen (oder „Teilen“ in der Großansicht), sie werden in JPG umgewandelt (3200 oder 1600 Pixel) und ans Teilen-Menü übergeben, z. B. für Mail oder WhatsApp; im Desktop-Browser ohne Teilen werden sie heruntergeladen',
+    ],
+  },
+  {
     version: '0.9.1',
     date: '2026-12-06',
     en: [

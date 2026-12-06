@@ -6,14 +6,14 @@ import { html, useState, useEffect, useRef, useReducer } from '../vendor/preact-
 import { Icon } from '../icons.js';
 import { t, fmtDate } from '../i18n.js';
 import * as store from '../store.js';
-import { toast, ui } from '../ui.js';
+import { toast, ui, openModal } from '../ui.js';
 import { getPrefs, setPrefs } from '../prefs.js';
 import { sync, isConnected, photosShared } from '../sync.js';
-import { pickFiles, matches, cx, fileSize, isMobile } from '../utils.js';
-import { ViewHeader, Empty, Btn, Section, Segmented, TradeChip, confirmDialog } from '../components/common.js';
+import { pickFiles, matches, cx, fileSize, isMobile, download } from '../utils.js';
+import { ViewHeader, Empty, Btn, Section, Segmented, TradeChip, Dialog, Field, confirmDialog } from '../components/common.js';
 import { editAlbum, editPhotoTags } from '../components/forms.js';
 import { TagBar, activeTags, editTagsOf } from '../components/tags.js';
-import { addPhotos, thumbUrl, fullUrl, photosChanged } from '../photos.js';
+import { addPhotos, thumbUrl, fullUrl, photosChanged, mirror, mirrorsFullPhotos, photoAsJpeg, SHARE_SIZES } from '../photos.js';
 
 /** Re-render when previews arrive. */
 function usePhotoUpdates() {
@@ -69,6 +69,7 @@ function SyncHint({ album }) {
   if (!isConnected()) return html`<p class="hint pad">${t('photos.localOnly')}</p>`;
   if (!photosShared()) return html`<p class="hint pad">${t('photos.scriptOld')} <a href="#/settings">${t('nav.settings')}</a></p>`;
   if (sync.uploading > 0) return html`<p class="hint pad"><${Icon} name="upload" size=${12} /> ${t('photos.uploading', { n: sync.uploading })}</p>`;
+  if (mirror.running && mirror.total > 0) return html`<p class="hint pad"><${Icon} name="download" size=${12} /> ${t('photos.mirroring', { i: mirror.done, n: mirror.total })}</p>`;
   const waiting = album ? store.photosOf(album.id).filter((p) => !p.driveId).length : 0;
   if (waiting) return html`<p class="hint pad">${t('photos.waiting', { n: waiting })}</p>`;
   return html`<p class="hint pad">${album ? t('photos.inDrive', { name: store.albumFolderName(album) }) : t('photos.driveHint')}</p>`;
@@ -86,6 +87,7 @@ export function PhotosView() {
   const [tagFilter, setTagFilter] = useState([]);     // folder tags
   const [photoFilter, setPhotoFilter] = useState([]); // photo tags ("all photos")
   const [open, setOpen] = useState(-1);
+  const [selected, setSelected] = useState(null); // all-photos mode: null = not selecting
   const mode = MODES.includes(getPrefs().photosMode) ? getPrefs().photosMode : 'albums';
   const all = store.albumsSorted();
   const active = activeTags('albums', tagFilter);
@@ -109,9 +111,10 @@ export function PhotosView() {
 
   return html`<div class="view">
     <${ViewHeader} title=${t('nav.photos')} icon="image" subtitle=${subtitle}
-      actions=${html`<${Btn} kind="primary" icon="plus" label=${t('photos.newAlbum')} onClick=${newAlbum} />`} />
+      actions=${html`${mode === 'photos' && shownPhotos.length > 0 && !selected && html`<${Btn} icon="check" title=${t('tags.select')} label=${isMobile() ? '' : t('tags.select')} onClick=${() => setSelected([])} />`}
+        <${Btn} kind="primary" icon="plus" label=${isMobile() ? '' : t('photos.newAlbum')} title=${t('photos.newAlbum')} onClick=${newAlbum} />`} />
     ${all.length > 0 && html`<div class="toolbar">
-      <${Segmented} small value=${mode} onChange=${(v) => { setOpen(-1); setPrefs({ photosMode: v }); }}
+      <${Segmented} small value=${mode} onChange=${(v) => { setOpen(-1); setSelected(null); setPrefs({ photosMode: v }); }}
         options=${MODES.map((m) => ({ value: m, label: t('photos.mode.' + m), icon: m === 'albums' ? 'docs' : 'grid' }))} />
       <div class="search-input"><${Icon} name="search" size=${14} /><input value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${t('common.search')} /></div>
       ${trades.length > 0 && html`<${Segmented} small value=${trade} onChange=${setTrade} options=${[{ value: 'all', label: t('common.all') }, ...trades.map((tr) => ({ value: tr.id, label: tr.name }))]} />`}
@@ -119,11 +122,13 @@ export function PhotosView() {
     ${mode === 'photos'
       ? html`<${TagBar} col="photos" active=${activeP} onChange=${setPhotoFilter} />`
       : html`<${TagBar} col="albums" active=${active} onChange=${setTagFilter} />`}
+    ${mode === 'photos' && selected && html`<${SelectionActions} sel=${selected.filter((x) => store.get('photos', x))} all=${shownPhotos}
+      onChange=${setSelected} onDone=${() => setSelected(null)} />`}
     ${all.length === 0
       ? html`<${Empty} icon="image" text=${t('photos.empty')} action=${html`<${Btn} kind="primary" icon="plus" label=${t('photos.newAlbum')} onClick=${newAlbum} />`} />`
       : mode === 'photos'
         ? shownPhotos.length
-          ? html`<${PhotoGrid} photos=${shownPhotos} onOpen=${setOpen} />`
+          ? html`<${PhotoGrid} photos=${shownPhotos} selected=${selected} onToggle=${(pid) => setSelected(selected.includes(pid) ? selected.filter((x) => x !== pid) : [...selected, pid])} onOpen=${setOpen} />`
           : html`<p class="muted pad">${t('photos.noPhotosMatch')}</p>`
         : shown.length
           ? html`<div class="album-grid">${shown.map((a) => html`<${AlbumCard} key=${a.id} a=${a} />`)}</div>`
@@ -164,12 +169,6 @@ export function AlbumView({ id }) {
 
   const sel = selected && selected.filter((x) => store.get('photos', x));
   const toggle = (pid) => setSelected(sel.includes(pid) ? sel.filter((x) => x !== pid) : [...sel, pid]);
-  const deleteSelected = async () => {
-    if (!sel.length || !(await confirmDialog(t('photos.confirmDeleteMany', { n: sel.length })))) return;
-    for (const pid of sel) store.remove('photos', pid);
-    setSelected(null);
-    toast(t('common.deleted'));
-  };
   const index = Math.min(open, photos.length - 1);
   const companies = (a.companyIds || []).map((x) => store.get('companies', x)).filter(Boolean);
   const subtitle = [a.date && fmtDate(a.date), countText(all.length)].filter(Boolean).join(' · ');
@@ -197,15 +196,7 @@ export function AlbumView({ id }) {
 
     <${TagBar} col="photos" items=${all} active=${activeP} onChange=${setTagFilter} />
 
-    ${sel && html`<div class="selection-bar">
-      <span class="strong">${t('tags.selected', { n: sel.length })}</span>
-      <button type="button" class="link-btn" onClick=${() => setSelected(sel.length === photos.length ? [] : photos.map((p) => p.id))}>
-        ${sel.length === photos.length ? t('tags.selectNone') : t('tags.selectAll')}</button>
-      <span class="grow"></span>
-      <${Btn} small kind="primary" icon="tag" label=${t('tags.editSelected')} disabled=${!sel.length} onClick=${() => editTagsOf('photos', sel)} />
-      <${Btn} small kind="danger" icon="trash" label=${isMobile() ? '' : t('common.delete')} title=${t('common.delete')} disabled=${!sel.length} onClick=${deleteSelected} />
-      <${Btn} small label=${t('tags.done')} onClick=${() => setSelected(null)} />
-    </div>`}
+    ${sel && html`<${SelectionActions} sel=${sel} all=${photos} onChange=${setSelected} onDone=${() => setSelected(null)} />`}
 
     ${all.length === 0 && !progress
       ? html`<${Empty} icon="image" text=${t('photos.noPhotos')} action=${html`<${Btn} kind="primary" icon="plus" label=${t('photos.add')} onClick=${pick} />`} />`
@@ -215,6 +206,89 @@ export function AlbumView({ id }) {
     ${drag && html`<div class="drop-hint"><${Icon} name="image" size=${28} />${t('photos.drop')}</div>`}
     ${index >= 0 && html`<${Lightbox} photos=${photos} index=${index} onIndex=${setOpen} onClose=${() => setOpen(-1)} />`}
   </div>`;
+}
+
+/** Bar while selecting photos: select all/none, share as JPG, tags, delete, done. */
+function SelectionActions({ sel, all, onChange, onDone }) {
+  const allSelected = all.length > 0 && all.every((p) => sel.includes(p.id));
+  const del = async () => {
+    if (!(await confirmDialog(t('photos.confirmDeleteMany', { n: sel.length })))) return;
+    for (const pid of sel) store.remove('photos', pid);
+    onDone();
+    toast(t('common.deleted'));
+  };
+  const narrow = isMobile();
+  return html`<div class="selection-bar">
+    <span class="strong">${t('tags.selected', { n: sel.length })}</span>
+    <button type="button" class="link-btn" onClick=${() => onChange(allSelected ? [] : all.map((p) => p.id))}>
+      ${allSelected ? t('tags.selectNone') : t('tags.selectAll')}</button>
+    <span class="grow"></span>
+    <${Btn} small kind="primary" icon="share" label=${t('photos.share')} disabled=${!sel.length} onClick=${() => sharePhotos(sel)} />
+    <${Btn} small icon="tag" label=${narrow ? '' : t('tags.editSelected')} title=${t('tags.editSelected')} disabled=${!sel.length} onClick=${() => editTagsOf('photos', sel)} />
+    <${Btn} small kind="danger" icon="trash" label=${narrow ? '' : t('common.delete')} title=${t('common.delete')} disabled=${!sel.length} onClick=${del} />
+    <${Btn} small label=${t('tags.done')} onClick=${onDone} />
+  </div>`;
+}
+
+/* ---------------- send photos as JPG (e-mail, WhatsApp, …) ---------------- */
+
+/** Converts the photos to JPG, then offers the system's share sheet (or a download). */
+export const sharePhotos = (ids) => openModal((close) => html`<${ShareDialog} ids=${ids} close=${close} />`);
+
+const safeName = (s) => String(s || 'Foto').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Foto';
+
+function ShareDialog({ ids, close }) {
+  const [size, setSize] = useState('large');
+  const [files, setFiles] = useState(null); // ready JPGs (null while converting)
+  const [done, setDone] = useState(0);
+  const [missing, setMissing] = useState(0);
+  const photos = ids.map((id) => store.get('photos', id)).filter(Boolean);
+
+  useEffect(() => {
+    let live = true;
+    setFiles(null); setDone(0); setMissing(0);
+    (async () => {
+      const out = [];
+      let miss = 0;
+      for (let i = 0; i < photos.length; i++) {
+        const p = photos[i];
+        const album = store.get('albums', p.albumId);
+        const name = `${safeName(album?.title)} ${String(i + 1).padStart(2, '0')}`;
+        const file = await photoAsJpeg(p, SHARE_SIZES[size], name).catch(() => null);
+        if (!live) return;
+        if (file) out.push(file); else miss++;
+        setDone(i + 1);
+      }
+      if (live) { setFiles(out); setMissing(miss); }
+    })();
+    return () => { live = false; };
+  }, [size]);
+
+  const total = (files || []).reduce((n, f) => n + f.size, 0);
+  const canShare = !!(files?.length && globalThis.navigator?.canShare?.({ files }));
+  const titles = [...new Set(photos.map((p) => store.get('albums', p.albumId)?.title).filter(Boolean))].join(', ');
+  const share = async () => {
+    try { await navigator.share({ files, title: titles, text: titles }); close(); }
+    catch (e) { if (e?.name !== 'AbortError') toast(t('photos.shareFailed', { m: e?.message || e })); }
+  };
+  const save = () => { files.forEach((f, i) => setTimeout(() => download(f.name, f), i * 400)); close(); };
+
+  return html`<${Dialog} title=${t('photos.shareTitle', { n: photos.length })} onClose=${() => close()} footer=${html`
+      <span class="spacer"></span>
+      <${Btn} icon="download" label=${t('docs.download')} disabled=${!files?.length} onClick=${save} />
+      ${canShare && html`<${Btn} kind="primary" icon="share" label=${t('photos.shareNow')} onClick=${share} />`}`}>
+    <${Field} label=${t('photos.shareSize')} group>
+      <${Segmented} value=${size} onChange=${setSize} options=${['large', 'medium'].map((v) => ({ value: v, label: t('photos.size.' + v) }))} />
+    <//>
+    ${!files
+      ? html`<div class="ph-progress" role="status">
+          <span class="ph-bar"><span style=${`width:${photos.length ? (100 * done) / photos.length : 0}%`}></span></span>
+          <span class="small">${t('photos.converting', { i: done, n: photos.length })}</span>
+        </div>`
+      : html`<p>${t('photos.shareReady', { n: files.length, size: fileSize(total) })}</p>`}
+    ${missing > 0 && html`<p class="hint">${t('photos.shareMissing', { n: missing })}</p>`}
+    ${files?.length > 0 && !canShare && html`<p class="hint">${t('photos.shareUnsupported')}</p>`}
+  <//>`;
 }
 
 /** Grid of photo previews. With `selected` (ids), a tap (de)selects instead of opening. */
@@ -251,8 +325,17 @@ function Lightbox({ photos, index, onIndex, onClose, showAlbum }) {
   useEffect(() => {
     let live = true;
     setSrc(null); setFailed(false); setZ({ s: 1, x: 0, y: 0 });
-    fullUrl(p).then((u) => { if (!live) return; if (u) setSrc(u); else setFailed(true); })
-      .catch(() => live && setFailed(true));
+    (async () => {
+      const u = await fullUrl(p);
+      if (!u) { if (live) setFailed(true); return; }
+      // Decode first, so the switch from the preview to the full photo is instant.
+      const img = new Image();
+      img.src = u;
+      await img.decode().catch(() => {});
+      if (live) setSrc(u);
+      // Get the neighbours ready too (downloaded only if this device keeps full photos).
+      for (const n of [photos[index + 1], photos[index - 1]]) if (n) fullUrl(n, { download: mirrorsFullPhotos() }).catch(() => {});
+    })().catch(() => live && setFailed(true));
     return () => { live = false; };
   }, [p?.id]);
 
@@ -374,6 +457,7 @@ function Lightbox({ photos, index, onIndex, onClose, showAlbum }) {
       <span class="lb-count">${index + 1} / ${photos.length}</span>
       <span class="grow"></span>
       <button type="button" class="lb-btn" onClick=${() => (z.s > 1 ? setZ({ s: 1, x: 0, y: 0 }) : zoomBy(2.5))} title=${t('photos.zoomHint')} aria-label=${t('photos.zoomHint')}><${Icon} name="search" size=${18} /></button>
+      <button type="button" class="lb-btn" onClick=${() => sharePhotos([p.id])} title=${t('photos.share')} aria-label=${t('photos.share')}><${Icon} name="share" size=${18} /></button>
       <button type="button" class="lb-btn" onClick=${() => editPhotoTags(p.id)} title=${t('photos.tagsTitle')} aria-label=${t('photos.tagsTitle')}><${Icon} name="tag" size=${18} /></button>
       <button type="button" class=${cx('lb-btn', isCover && 'on')} disabled=${isCover || !album} onClick=${() => { album && store.update('albums', album.id, { coverId: p.id }); toast(t('photos.coverSet')); }}
         title=${t('photos.setCover')} aria-label=${t('photos.setCover')}><${Icon} name="pin" size=${18} /></button>

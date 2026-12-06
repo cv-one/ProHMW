@@ -18,6 +18,7 @@ const defaults = {
   linksGroup: 'none',  // links page: 'none' | 'tag' | 'trade'
   updateCheck: 'auto', // look for app updates: 'auto' (start, every 30 min, on return after 15 min) | 'start'
   photosMode: 'albums', // photos page: 'albums' (folders) | 'photos' (all photos)
+  photoCache: 'wifi',   // photos kept on this device: 'all' | 'wifi' (all on Wi-Fi, else previews) | 'thumbs'
   calView: 'month',    // calendar page: 'month' | 'list'
   calHide: ['log'],    // calendar page: hidden kinds/sources (todo, appointment, deadline, log, internal, synced, other)
 };
@@ -29,6 +30,10 @@ if (!prefs.lang) prefs.lang = (globalThis.navigator?.language || 'en').toLowerCa
 /** Highlight colours from the room colour concept (CSS: [data-accent]). Swatch = how it looks in the dark theme. */
 export const ACCENTS = ['bronze', 'sage', 'slate', 'rose'];
 export const ACCENT_SWATCH = { bronze: '#8a5a2b', sage: '#5d6b4c', slate: '#4d6770', rose: '#8a5d50' };
+
+/** Which photos this device keeps (see `photoCache`). */
+export const PHOTO_CACHE_MODES = ['all', 'wifi', 'thumbs'];
+export const photoCacheMode = () => (PHOTO_CACHE_MODES.includes(prefs.photoCache) ? prefs.photoCache : 'wifi');
 
 export const prefsChanged = emitter();
 export const getPrefs = () => prefs;

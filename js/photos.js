@@ -1,12 +1,15 @@
 // Photos: shrunk on import (3200 px on the long side, WebP where the browser can
 // write it, else JPEG), with a small preview for the grids. Re-encoding also drops
-// the location data a phone writes into its photos. Previews of photos from other
-// devices come from Drive in batches and are kept on this device.
+// the location data a phone writes into its photos. Photos from other devices are
+// mirrored onto this one in the background after each sync (all of them, on Wi-Fi only,
+// or previews only: Settings), several per request; the synced data is the index of
+// what exists, so Drive is never scanned. Photos are shared as JPG.
 import * as store from './store.js';
-import { fileGet, fileSet } from './db.js';
+import { fileGet, fileSet, fileDel, fileKeys } from './db.js';
 import { emitter } from './emitter.js';
 import { uid } from './utils.js';
-import { fetchThumbs, getPhotoBlob, photosShared } from './sync.js';
+import { photoCacheMode } from './prefs.js';
+import { fetchFiles, getPhotoBlob, photosShared, syncChanged, sync } from './sync.js';
 
 export const PHOTO_MAX = 3200;   // ≈ 7–8 MP: zoom into details, ~0.6–1 MB per photo
 export const THUMB_MAX = 640;    // previews: sharp in a grid cell on phones and Retina screens
@@ -65,15 +68,15 @@ async function decode(file) {
 const toBlob = (canvas, type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 
 /** Draws `src` at w×h and encodes it: WebP if the browser writes WebP (Chrome, Android), else JPEG. */
-async function encode(src, w, h, quality) {
+async function encode(src, w, h, quality, type = 'image/webp') {
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, w, h);
-  let blob = await toBlob(canvas, 'image/webp', quality);
-  if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, 'image/jpeg', quality);
+  let blob = await toBlob(canvas, type, quality);
+  if (!blob || blob.type !== type) blob = await toBlob(canvas, 'image/jpeg', quality);
   return { blob, canvas };
 }
 
@@ -159,7 +162,7 @@ async function loadQueued() {
     for (let i = 0; i < remote.length; i += 30) {
       const part = remote.slice(i, i + 30);
       let got = {};
-      try { got = await fetchThumbs(part.map((p) => p.thumbId)); } catch (e) { console.warn('previews', e); }
+      try { got = await fetchFiles(part.map((p) => p.thumbId)); } catch (e) { console.warn('previews', e); }
       for (const p of part) {
         const blob = got[p.thumbId];
         if (!blob) { missing.set(p.id, known(p)); continue; }
@@ -179,10 +182,10 @@ async function loadQueued() {
 const full = new Map(); // photo id → object URL (the last few only)
 const FULL_KEEP = 8;
 
-/** URL of the full photo (downloads it if needed), or null if it isn't available. */
-export async function fullUrl(photo) {
+/** URL of the full photo (downloads it if needed, unless `download: false`), or null if it isn't available. */
+export async function fullUrl(photo, { download = true } = {}) {
   if (full.has(photo.id)) return full.get(photo.id);
-  const blob = await getPhotoBlob(photo);
+  const blob = await getPhotoBlob(photo, { download });
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
   full.set(photo.id, url);
@@ -192,4 +195,106 @@ export async function fullUrl(photo) {
     full.delete(oldId);
   }
   return url;
+}
+
+/* ---------------- mirror: keep the photos on this device ---------------- */
+
+/** Progress of the background download: { running, done, total }. */
+export const mirror = { running: false, done: 0, total: 0 };
+let mirrorAgain = false;
+const FULL_PER_REQUEST = 4;
+
+/** True when this device should download full photos now (setting, and Wi-Fi if asked). */
+export function mirrorsFullPhotos() {
+  const mode = photoCacheMode();
+  if (mode === 'thumbs') return false;
+  const c = globalThis.navigator?.connection;
+  return mode === 'all' || !(c && (c.saveData || c.type === 'cellular'));
+}
+
+/**
+ * Brings this device in line with the synced list of photos: downloads missing previews and
+ * (if wanted) full photos, newest first, and frees files of photos deleted elsewhere.
+ */
+export async function mirrorPhotos() {
+  if (mirror.running) { mirrorAgain = true; return; }
+  if (!photosShared() || globalThis.navigator?.onLine === false) return;
+  Object.assign(mirror, { running: true, done: 0, total: 0 });
+  try {
+    const keys = new Set(await fileKeys().catch(() => []));
+    await tidyLocalFiles(keys);
+    const photos = store.list('photos').filter((p) => p.driveId && store.get('albums', p.albumId))
+      .sort((a, b) => (b.taken || b.createdAt || '').localeCompare(a.taken || a.createdAt || ''));
+    const thumbs = photos.filter((p) => p.thumbId && !keys.has(store.thumbKey(p.id)));
+    for (let i = 0; i < thumbs.length; i += 30) {
+      const part = thumbs.slice(i, i + 30);
+      const got = await fetchFiles(part.map((p) => p.thumbId));
+      for (const p of part) {
+        const blob = got[p.thumbId];
+        if (!blob) continue;
+        await fileSet(store.thumbKey(p.id), blob).catch(() => {});
+        if (!urls.has(p.id)) urls.set(p.id, URL.createObjectURL(blob));
+        missing.delete(p.id);
+      }
+      photosChanged.emit();
+    }
+    if (!mirrorsFullPhotos()) return;
+    const todo = photos.filter((p) => !keys.has(p.id));
+    mirror.total = todo.length;
+    for (let i = 0; i < todo.length; i += FULL_PER_REQUEST) {
+      if (!photosShared() || !mirrorsFullPhotos() || globalThis.navigator?.onLine === false) break;
+      const part = todo.slice(i, i + FULL_PER_REQUEST);
+      const got = await fetchFiles(part.map((p) => p.driveId));
+      for (const p of part) if (got[p.driveId] && store.get('photos', p.id)) await fileSet(p.id, got[p.driveId]).catch(() => {});
+      mirror.done = Math.min(todo.length, i + part.length);
+      photosChanged.emit();
+    }
+  } catch (e) {
+    console.warn('photo mirror', e);
+  } finally {
+    Object.assign(mirror, { running: false, done: 0, total: 0 });
+    photosChanged.emit();
+    if (mirrorAgain) { mirrorAgain = false; setTimeout(mirrorPhotos, 1000); }
+  }
+}
+
+/** Frees files of photos and documents that were deleted (here or on another device). */
+async function tidyLocalFiles(keys) {
+  const st = store.getState();
+  for (const k of keys) {
+    const id = String(k).startsWith('t:') ? String(k).slice(2) : String(k);
+    if (st.photos[id]?.deleted || st.documents[id]?.deleted) { await fileDel(k).catch(() => {}); keys.delete(k); }
+  }
+}
+
+/** What this device holds: { photos (full ones here), total, bytes (all app storage, if known) }. */
+export async function localPhotoStats() {
+  const keys = new Set(await fileKeys().catch(() => []));
+  const photos = store.list('photos');
+  const est = await globalThis.navigator?.storage?.estimate?.().catch(() => null);
+  return { photos: photos.filter((p) => keys.has(p.id)).length, total: photos.length, bytes: est?.usage || 0 };
+}
+
+// After every sync (and when the phone gets on Wi-Fi), mirror in the background.
+let lastSync = null;
+syncChanged.on(() => {
+  if (sync.state === 'idle' && sync.lastSync && sync.lastSync !== lastSync) { lastSync = sync.lastSync; setTimeout(mirrorPhotos, 1500); }
+});
+globalThis.navigator?.connection?.addEventListener?.('change', () => setTimeout(mirrorPhotos, 1500));
+
+/* ---------------- share as JPG ---------------- */
+
+export const SHARE_SIZES = { large: PHOTO_MAX, medium: 1600 };
+
+/** A photo as a JPG file (for e-mail, WhatsApp, …), at most `max` pixels on the long side. */
+export async function photoAsJpeg(photo, max = PHOTO_MAX, name = '') {
+  const blob = await getPhotoBlob(photo);
+  if (!blob) return null;
+  const src = await decode(blob);
+  const W = src.width || src.naturalWidth, H = src.height || src.naturalHeight;
+  const size = fitSize(W, H, max);
+  const { blob: jpg, canvas } = await encode(src, size.w, size.h, 0.88, 'image/jpeg');
+  src.close?.();
+  canvas.width = canvas.height = 0;
+  return new File([jpg], (name || baseName(photo.name)) + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
 }

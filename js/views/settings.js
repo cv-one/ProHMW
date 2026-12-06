@@ -1,10 +1,11 @@
 // Settings: language, theme, people, project, data backup, sync, about.
-import { html, useState, useEffect } from '../vendor/preact-htm.js';
+import { html, useState, useEffect, useReducer } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
 import { t, lang, setLang, fmtDate, fmtClock, relDays, personName } from '../i18n.js';
 import * as sync from '../sync.js';
 import * as store from '../store.js';
-import { getPrefs, setPrefs, ACCENTS, ACCENT_SWATCH } from '../prefs.js';
+import { getPrefs, setPrefs, ACCENTS, ACCENT_SWATCH, PHOTO_CACHE_MODES, photoCacheMode } from '../prefs.js';
+import { mirror, mirrorPhotos, localPhotoStats, photosChanged } from '../photos.js';
 import { toast, ui } from '../ui.js';
 import { download, pickFiles, todayStr, fileSize, copyText, mailtoHref } from '../utils.js';
 import { ViewHeader, Section, Btn, Field, Segmented, confirmDialog } from '../components/common.js';
@@ -101,6 +102,26 @@ function SyncSection() {
     </div>
     <p class="hint">${t('sync.keyHint')}</p>
     <div class="button-row" style="margin-top:8px"><${Btn} kind="danger-ghost" icon="x" label=${t('sync.disconnect')} onClick=${disconnect} /></div>
+  </div>`;
+}
+
+/** Which photos this device keeps, how many it has, and the background download. */
+function PhotoCacheSection() {
+  const [stats, setStats] = useState(null);
+  const [tick, bump] = useReducer((x) => x + 1, 0);
+  useEffect(() => photosChanged.on(bump), []);
+  useEffect(() => { localPhotoStats().then(setStats).catch(() => {}); }, [tick, store.list('photos').length]);
+  const mode = photoCacheMode();
+  const change = (v) => { setPrefs({ photoCache: v }); if (v !== 'thumbs') mirrorPhotos(); };
+  return html`<div>
+    <${Field} label=${t('photoCache.label')} group hint=${t('photoCache.hint.' + mode)}>
+      <${Segmented} value=${mode} onChange=${change} options=${PHOTO_CACHE_MODES.map((m) => ({ value: m, label: t('photoCache.' + m) }))} />
+    <//>
+    ${stats && stats.total > 0 && html`<p class="muted small">${t('photoCache.stats', { n: stats.total, here: stats.photos })}${stats.bytes ? ' · ' + t('photoCache.used', { size: fileSize(stats.bytes) }) : ''}</p>`}
+    ${mirror.running && mirror.total > 0 && html`<p class="muted small"><${Icon} name="download" size=${12} /> ${t('photos.mirroring', { i: mirror.done, n: mirror.total })}</p>`}
+    ${sync.photosShared() && mode !== 'thumbs' && !mirror.running && stats && stats.photos < stats.total && html`<div class="button-row">
+      <${Btn} small icon="download" label=${t('photoCache.now')} onClick=${() => mirrorPhotos()} />
+    </div>`}
   </div>`;
 }
 
@@ -276,6 +297,10 @@ export function SettingsView() {
 
     <${Section} title=${t('cal.section')}>
       <${CalendarSection} />
+    <//>
+
+    <${Section} title=${t('photoCache.section')}>
+      <${PhotoCacheSection} />
     <//>
 
     <${Section} title=${t('settings.data')}>

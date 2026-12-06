@@ -8,7 +8,8 @@
 import * as store from './store.js';
 import { kvGet, kvSet, fileGet, fileSet, fileDel } from './db.js';
 import { emitter } from './emitter.js';
-import { nowIso, debounce, isMobile } from './utils.js';
+import { nowIso, debounce } from './utils.js';
+import { photoCacheMode } from './prefs.js';
 import { t } from './i18n.js';
 
 export const syncChanged = emitter();
@@ -281,14 +282,14 @@ async function uploadPendingPhotos() {
       thumb: thumb ? await blobToBase64(thumb) : '', thumbMime: thumb?.type || '',
     });
     store.update('photos', p.id, { driveId: res.driveId, thumbId: res.thumbId || '' });
-    // Phones keep only the preview; the photo itself is in Drive and loads when opened.
-    if (isMobile()) fileDel(p.id).catch(() => {});
+    // "Previews only" on this device: the photo itself is in Drive now and loads when opened.
+    if (photoCacheMode() === 'thumbs') fileDel(p.id).catch(() => {});
   }
   set({ uploading: 0 });
 }
 
-/** Previews from Drive, several per request: { driveId: Blob }. */
-export async function fetchThumbs(driveIds) {
+/** Files from Drive (previews or photos), several per request: { driveId: Blob }. */
+export async function fetchFiles(driveIds) {
   if (!photosShared() || !driveIds.length) return {};
   const res = await call({ op: 'thumbs', ids: driveIds });
   const out = {};
@@ -296,14 +297,17 @@ export async function fetchThumbs(driveIds) {
   return out;
 }
 
-/** A photo in full size: from this device, else from Drive (kept on computers, not on phones). */
-export async function getPhotoBlob(photo) {
+/**
+ * A photo in full size: from this device, else from Drive (then kept here, unless this device
+ * keeps previews only). `download: false`: only if it is on this device already.
+ */
+export async function getPhotoBlob(photo, { download = true } = {}) {
   const local = await fileGet(photo.id).catch(() => null);
-  if (local) return local;
+  if (local || !download) return local || null;
   if (!cfg || !photo.driveId) return null;
   const res = await call({ op: 'download', driveId: photo.driveId });
   const blob = base64ToBlob(res.data, res.mime || photo.mime);
-  if (!isMobile()) await fileSet(photo.id, blob).catch(() => {});
+  if (photoCacheMode() !== 'thumbs') await fileSet(photo.id, blob).catch(() => {});
   return blob;
 }
 

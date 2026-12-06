@@ -347,6 +347,8 @@ test('every t() key used in the code exists in both languages', () => {
     ...['auto', 'start'].flatMap((x) => ['update.mode.' + x, 'update.modeHint.' + x]),
     ...['bronze', 'sage', 'slate', 'rose'].map((x) => 'accent.' + x),
     ...['albums', 'photos'].map((x) => 'photos.mode.' + x),
+    ...['large', 'medium'].map((x) => 'photos.size.' + x),
+    ...['all', 'wifi', 'thumbs'].flatMap((x) => ['photoCache.' + x, 'photoCache.hint.' + x]),
     ...store.CAL_KINDS.flatMap((x) => ['cal.kinds.' + x, 'cal.kind.' + x]),
     ...['internal', 'synced', 'other'].map((x) => 'cal.src.' + x),
     ...['waiting', 'offer'].map((x) => 'cal.deadline.' + x),
@@ -366,7 +368,7 @@ test('every t() key used in the code exists in both languages', () => {
 test('no unused translation keys (keeps the dictionary tidy)', () => {
   if (!globalThis.__usedKeys) return;
   const used = new Set(globalThis.__usedKeys);
-  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'todo.dueIn.', 'update.mode.', 'update.modeHint.', 'accent.', 'photos.mode.', 'cal.kinds.', 'cal.kind.', 'cal.src.', 'cal.deadline.', 'nav.'];
+  const dynamicPrefixes = ['docs.origin.', 'docs.period.', 'docs.sort.', 'docs.group.', 'docs.type.', 'links.sort.', 'gcat.', 'entry.', 'cstatus.', 'tstatus.', 'trade.d.', 'status.', 'todo.g.', 'todo.dueIn.', 'update.mode.', 'update.modeHint.', 'accent.', 'photos.mode.', 'photos.size.', 'photoCache.', 'cal.kinds.', 'cal.kind.', 'cal.src.', 'cal.deadline.', 'nav.'];
   const unused = i18n.allKeys().filter((k) => !used.has(k) && !dynamicPrefixes.some((p) => k.startsWith(p)));
   eq(unused, [], 'unused keys');
 });

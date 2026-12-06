@@ -365,7 +365,7 @@ await test('photos: the app uses them only with script v4', async () => {
   sync.setTransport(async (url, body) => { const res = viaPost(body); if (body.op === 'sync' || body.op === 'ping') res.version = 3; return res; });
   await settle();
   eq(sync.photosShared(), false, 'v3: photos stay on the device');
-  eq(await sync.fetchThumbs(['x']), {});
+  eq(await sync.fetchFiles(['x']), {});
   sync.setTransport(async (url, body) => viaPost(body));
   await settle();
   eq(sync.photosShared(), true);
